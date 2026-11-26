@@ -5,3 +5,6 @@ limits:
 thresholds:
   approval_cost: 50000
   min_confidence: 0.6
+embedding:
+  model: TBD   # chosen in Week 2
+  dim: 768     # must match the embedding model's output size

@@ -5,13 +5,15 @@ from alembic import context
 from dotenv import load_dotenv
 from sqlalchemy import create_engine, pool
 
+from analytics_agent.db.models import Base
+
 load_dotenv()
 
 config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-target_metadata = None  # Day 4: point this at the SQLAlchemy models
+target_metadata = Base.metadata
 
 
 def _url() -> str:
