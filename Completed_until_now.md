@@ -1,7 +1,7 @@
 # VeriQuery: Implementation Progress (Week 1, Days 1-4)
 
 Trustworthy Analytics Agent: multi-agent RAG text-to-SQL with guardrails, evaluation and an LLM gateway.
-Environment: Windows, Command Prompt, Docker Desktop, Python venv. `make` is not used; commands are run directly.
+Environment: Windows, Command Prompt, Docker Desktop, Python venv. GNU Make is installed (`winget install ezwinports.make`) and used for all routine commands; the raw commands still work and are listed below.
 
 ## Status at a glance
 
@@ -21,7 +21,7 @@ Environment: Windows, Command Prompt, Docker Desktop, Python venv. `make` is not
 - Full repo tree from section 2 of the plan: `src/analytics_agent/` (core, db, schemas, data_gen, gateway, rag, tools, agents, guardrails, evaluation, api), plus `configs/`, `data/`, `ui/`, `tests/`. Modules are stubs until their week.
 - `pyproject.toml`: dependencies split into core, `agent` (LangGraph, LangChain, sqlglot, Presidio, LiteLLM), `ui` and `dev`. Ruff and pytest configured; markers `week1` to `week5` and `integration` registered.
 - `docker-compose.yml`: `pgvector/pgvector:pg16` with a healthcheck. `docker/initdb/01_init.sql` enables the `vector` extension and creates the `warehouse` and `app` schemas.
-- `.env.example`, `.gitignore`, `.pre-commit-config.yaml`, `.github/workflows/ci.yml` (lint + non-integration tests), a `Makefile` (kept for the final "fresh clone" checkpoint, unused on Windows).
+- `.env.example`, `.gitignore`, `.pre-commit-config.yaml`, `.github/workflows/ci.yml` (lint + non-integration tests), a `Makefile` (now in active use, see "Makefile targets" below).
 - Starter configs: `settings.yaml`, `gateway_routing.yaml` (model names still `TBD`), `users.yaml`, and `guardrails/{input,sql_policy,output}.yaml`.
 
 **Verified:** `pip install -e ".[dev,agent,ui]"`, `docker compose up -d --build` and `pytest -q` all ran cleanly.
@@ -66,17 +66,39 @@ Environment: Windows, Command Prompt, Docker Desktop, Python venv. `make` is not
 | Checkpoint 1 criterion | State |
 | --- | --- |
 | Everything starts (`docker compose up`) | Met |
-| `pytest -m week1` passes | Met through Day 4 |
+| `pytest -m week1` passes | 30 tests green |
 | Planted Q3 drop for `paid_social` + `Home & Kitchen` visible by hand | Met (Day 3) |
 | `agent_ro` can read approved tables, cannot write or read `email` | Met (Day 4) |
 
-## Useful commands (cmd)
+
+## Makefile targets
+
+Run from the repo root with the venv active.
+
+| Target | What it does |
+| --- | --- |
+| `make install` | `pip install -e ".[dev,agent,ui]"` |
+| `make up` / `make down` | Start (waits until Postgres is healthy) / stop the containers |
+| `make migrate` | `alembic upgrade head` |
+| `make seed` | Generate data, plant anomalies, write ground truth, load into Postgres |
+| `make reset` | Wipe the volume, `up`, `migrate`, `seed` (clean rebuild from scratch) |
+| `make test` / `test-unit` / `test-int` / `test-week1` | Full suite / no DB needed / DB-backed only / Week 1 marker |
+| `make lint` / `make fmt` | Ruff check + format check / auto-fix |
+| `make psql` | psql shell as the `postgres` user |
+| `make check` | Run `data/ground_truth/hand_check.sql` against the DB |
+
+Fresh-clone path: `make install`, `make up`, `make migrate`, `make seed`, `make test`.
+
+Notes:
+- `make reset` deletes all Postgres data; use it for a clean slate.
+- Recipe lines in the Makefile must be indented with tabs, not spaces.
+- Equivalent raw commands, if make is unavailable:
 
 ```bat
 docker compose up -d
 alembic upgrade head
-python -m analytics_agent.data_gen.generate_warehouse
-pytest -q
+python -m analytics_agent.data_gen.plant_anomalies
+python -m pytest -q
 docker compose exec db psql -U postgres -d analytics
 ```
 
@@ -169,6 +191,13 @@ docker compose exec db psql -U agent_ro -d analytics -c "SELECT customer_id, reg
 docker compose exec db psql -U agent_ro -d analytics -c "SELECT email FROM customers LIMIT 1;"
 ```
 `alembic current` shows `0003 (head)`; the `email` query fails with `permission denied for table customers`.
+
+## Makefile adoption (after Day 4)
+
+- Installed GNU Make on Windows. The first install was not on PATH until all terminals were closed and reopened.
+- Extended the Makefile: `up` now uses `--wait`, and `reset`, `seed`, `check`, `psql`, `test-unit`, `test-int` and `test-week1` were added.
+- Verified the full rebuild path with `make test-unit` then `make reset` followed by `make test-week1`: all 30 tests pass from a clean volume.
+
 
 ## What's next
 

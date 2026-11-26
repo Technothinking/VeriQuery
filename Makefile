@@ -1,15 +1,47 @@
-.PHONY: up down test lint fmt install migrate
+.PHONY: install up down reset migrate seed test test-unit test-int test-week1 lint fmt psql check
+
 install:
 	pip install -e ".[dev,agent,ui]"
+
 up:
-	docker compose up -d --build
+	docker compose up -d --build --wait
+
 down:
 	docker compose down
-test:
-	pytest -q
-lint:
-	ruff check src tests && ruff format --check src tests
-fmt:
-	ruff check --fix src tests && ruff format src tests
+
 migrate:
 	alembic upgrade head
+
+seed:
+	python -m analytics_agent.data_gen.plant_anomalies
+
+# Full clean rebuild: wipe the volume, recreate schemas, migrate, load data with anomalies.
+reset:
+	docker compose down -v
+	docker compose up -d --build --wait
+	alembic upgrade head
+	python -m analytics_agent.data_gen.plant_anomalies
+
+test:
+	python -m pytest -q
+
+test-unit:
+	python -m pytest -q -m "not integration"
+
+test-int:
+	python -m pytest -q -m integration
+
+test-week1:
+	python -m pytest -q -m week1
+
+lint:
+	ruff check src tests && ruff format --check src tests
+
+fmt:
+	ruff check --fix src tests && ruff format src tests
+
+psql:
+	docker compose exec db psql -U postgres -d analytics
+
+check:
+	docker compose exec -T db psql -U postgres -d analytics < data/ground_truth/hand_check.sql
