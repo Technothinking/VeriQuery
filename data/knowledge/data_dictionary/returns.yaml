@@ -1,0 +1,47 @@
+domain: returns
+description: >
+  Product returns. One row per returned order line (not per order). Used for return-rate
+  analysis by product, category, reason and time.
+
+tables:
+  - name: returns
+    schema: warehouse
+    description: >
+      One row for each order_item that was returned. Items that were never returned have
+      no row here, so return analysis always needs a LEFT JOIN from order_items.
+    grain: one row per return_id (at most one return per order_item_id)
+    approx_rows: 23000
+    columns:
+      - name: return_id
+        type: BIGINT
+        primary_key: true
+        description: Unique return identifier.
+      - name: order_item_id
+        type: BIGINT
+        foreign_key: order_items.order_item_id
+        description: >
+          The returned order line. Returns link to ITEMS, not to orders. To reach the order,
+          product or category, go through order_items.
+      - name: return_ts
+        type: TIMESTAMP
+        description: >
+          When the return was recorded, typically 2 to 30 days after the order. Because of
+          this lag, returns for orders placed late in December 2025 can be dated in January 2026.
+          To report return rate by order period, use orders.order_ts. Use return_ts only to
+          analyse when returns happened.
+      - name: reason
+        type: TEXT
+        allowed_values: [defective, wrong_item, not_as_described, changed_mind, too_late]
+        description: Customer-stated reason for the return.
+    join_rules:
+      - to: order_items
+        on: returns.order_item_id = order_items.order_item_id
+        cardinality: many-to-one
+        note: >
+          Start from order_items and LEFT JOIN returns. Starting from returns and joining
+          inward silently drops every item that was not returned and inflates the rate.
+    usage_notes:
+      - Item-level return rate = returned items / all items. With a LEFT JOIN, use COUNT(r.return_id) / COUNT(*) over order_items rows. See the return_rate_items metric.
+      - Never average a column that is NULL for non-returned items. NULLs are ignored by AVG and make the rate look like 100%. Use COUNT(r.return_id) or a CASE expression.
+      - Do not join returns to orders directly and count rows. An order with several returned items would be counted several times. Use COUNT(DISTINCT order_id) for order-level questions.
+      - Returns are almost always on refunded orders (about 90% of their items) and rarely on completed orders (about 5%). Cancelled orders have no returns.

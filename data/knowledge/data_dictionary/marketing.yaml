@@ -1,0 +1,48 @@
+domain: marketing
+description: >
+  Daily marketing spend and ad delivery by paid or owned channel. Used for spend, reach,
+  click-through and cost-per-acquisition analysis. It has no revenue or conversion columns.
+
+tables:
+  - name: marketing_spend
+    schema: warehouse
+    description: >
+      One row per day and channel for 2024-01-01 to 2025-12-31 (731 days x 4 channels).
+    grain: one row per (date, channel)
+    approx_rows: 2924
+    columns:
+      - name: date
+        type: DATE
+        primary_key: true
+        description: Calendar day the spend was incurred. Part of the composite primary key.
+      - name: channel
+        type: TEXT
+        primary_key: true
+        allowed_values: [paid_search, paid_social, email, referral]
+        description: >
+          Marketing channel. Same vocabulary as customers.acquisition_channel, except that
+          "organic" never appears here because organic traffic has no spend. It is NOT the
+          same as orders.channel (web, mobile_app, marketplace).
+      - name: spend
+        type: NUMERIC(12,2)
+        description: Amount spent on this channel on this day, in currency units.
+      - name: impressions
+        type: BIGINT
+        description: Number of ad impressions delivered that day.
+      - name: clicks
+        type: BIGINT
+        description: Number of clicks that day. Always less than impressions.
+    join_rules:
+      - to: customers
+        on: marketing_spend.channel = customers.acquisition_channel
+        cardinality: many-to-many
+        note: >
+          There is no direct key. The two tables only share a channel name, and both have
+          many rows per channel. Never join them row to row. Aggregate each side to the same
+          grain first (for example per channel and month), then join the aggregates.
+    usage_notes:
+      - Click-through rate is SUM(clicks) / SUM(impressions), a ratio of sums. Do not average the daily ratios. Cast to numeric before dividing, because integer division returns 0.
+      - Cost per click is SUM(spend) / SUM(clicks). Same rules apply.
+      - Cost per acquired customer (CAC) is spend divided by the number of customers whose acquisition_channel matches and whose signup_date falls in the same period. Organic has no spend, so it has no CAC.
+      - Customers sign up only until 2025-09-30, but spend continues through 2025-12-31. CAC for any period after September 2025 would divide by zero or by a tiny number, so do not report it.
+      - There is no attribution data. Spend cannot be tied to individual orders or customers.

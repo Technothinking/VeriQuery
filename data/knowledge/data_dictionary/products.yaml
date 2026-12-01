@@ -1,0 +1,50 @@
+domain: products
+description: >
+  Product catalog. One row per product, with category, subcategory, list price and unit
+  cost. Used to analyse sales, returns and margin by category.
+
+tables:
+  - name: products
+    schema: warehouse
+    description: Static product catalog. 288 products, 6 categories, 4 subcategories each.
+    grain: one row per product_id
+    approx_rows: 288
+    columns:
+      - name: product_id
+        type: BIGINT
+        primary_key: true
+        description: Unique product identifier. Joins to order_items.product_id.
+      - name: name
+        type: TEXT
+        description: Display name, for example "Classic Cookware 57". Not unique across meaning; use product_id to identify a product.
+      - name: category
+        type: TEXT
+        allowed_values: [Electronics, Home & Kitchen, Apparel, Beauty, Sports, Books]
+        description: >
+          Top-level product category. The value "Home & Kitchen" contains an ampersand
+          and spaces, so quote it exactly in filters: category = 'Home & Kitchen'.
+      - name: subcategory
+        type: TEXT
+        description: >
+          Second-level grouping inside a category. Electronics: Phones, Audio, Laptops,
+          Accessories. Home & Kitchen: Cookware, Appliances, Storage, Decor. Apparel: Tops,
+          Bottoms, Outerwear, Footwear. Beauty: Skincare, Makeup, Haircare, Fragrance.
+          Sports: Fitness, Outdoor, Team Sports, Yoga. Books: Fiction, Non-fiction,
+          Textbooks, Kids.
+      - name: price
+        type: NUMERIC(10,2)
+        description: >
+          Current list price of the product. The price actually charged on an order line is
+          order_items.unit_price. In this dataset they are equal, but use unit_price for revenue.
+      - name: cost
+        type: NUMERIC(10,2)
+        description: Unit cost of the product, roughly 45-75% of price. Use it for gross margin, never for revenue.
+    join_rules:
+      - to: order_items
+        on: products.product_id = order_items.product_id
+        cardinality: one-to-many
+        note: One product appears on many order lines.
+    usage_notes:
+      - Category is a property of the product, not of the order. An order can contain items from several categories.
+      - To ask "did this order contain a category", join order_items to products and test the category per order, for example with EXISTS.
+      - Gross margin per line is quantity * (unit_price - cost). Join order_items to products to get cost.

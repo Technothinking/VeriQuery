@@ -1,0 +1,110 @@
+domain: orders
+description: >
+  Sales transactions. orders has one row per order (header level: customer, time, status,
+  amounts). order_items has one row per product line inside an order. Revenue, order counts,
+  basket size and repeat-purchase analysis all start here.
+
+tables:
+  - name: orders
+    schema: warehouse
+    description: Order headers. Covers 2024-01-01 to 2025-12-31.
+    grain: one row per order_id
+    approx_rows: 146500
+    columns:
+      - name: order_id
+        type: BIGINT
+        primary_key: true
+        description: Unique order identifier. Joins to order_items.order_id.
+      - name: customer_id
+        type: BIGINT
+        foreign_key: customers.customer_id
+        description: Customer who placed the order.
+      - name: order_ts
+        type: TIMESTAMP
+        description: >
+          Time the order was placed (no time zone). Use it for all date filters and cohort
+          logic. Use half-open ranges, for example order_ts >= '2025-07-01' AND order_ts < '2025-10-01',
+          so the last day is not cut off.
+      - name: status
+        type: TEXT
+        allowed_values: [completed, cancelled, refunded]
+        description: >
+          Final order status. About 92% completed, 4% cancelled, 4% refunded. Cancelled and
+          refunded orders keep their amounts and their order_items rows; the status is the
+          only thing that marks them. Always decide explicitly whether a metric should include them.
+      - name: channel
+        type: TEXT
+        allowed_values: [web, mobile_app, marketplace]
+        description: >
+          Sales channel of this order. NOT the marketing acquisition channel. For the channel
+          that acquired the customer use customers.acquisition_channel.
+      - name: region
+        type: TEXT
+        allowed_values: [North, South, East, West]
+        description: Region of the order. Same value as the customer's region.
+      - name: total_amount
+        type: NUMERIC(12,2)
+        description: >
+          Order value AFTER discount (net). It already includes everything on the order, so
+          never sum it after joining to order_items.
+      - name: discount_amount
+        type: NUMERIC(12,2)
+        description: >
+          Discount applied to the order, in currency units (not a percentage). Gross order
+          value before discount is total_amount + discount_amount.
+    join_rules:
+      - to: customers
+        on: orders.customer_id = customers.customer_id
+        cardinality: many-to-one
+      - to: order_items
+        on: orders.order_id = order_items.order_id
+        cardinality: one-to-many
+        note: >
+          FAN-OUT RISK. An order has about 1.8 items on average. After this join every
+          order-level column (total_amount, discount_amount) is repeated once per item, so
+          summing it overstates revenue. Aggregate order_items per order in a CTE first, then join.
+    usage_notes:
+      - Count orders with COUNT(DISTINCT order_id) whenever order_items is joined.
+      - Revenue questions need a stated status filter. Say whether cancelled and refunded orders are included.
+      - Repeat-purchase logic uses any order status. See the repeat_purchase_rate_90d metric.
+
+  - name: order_items
+    schema: warehouse
+    description: Order lines. One row per product on an order.
+    grain: one row per order_item_id
+    approx_rows: 267000
+    columns:
+      - name: order_item_id
+        type: BIGINT
+        primary_key: true
+        description: Unique line identifier. Joins to returns.order_item_id.
+      - name: order_id
+        type: BIGINT
+        foreign_key: orders.order_id
+        description: Parent order.
+      - name: product_id
+        type: BIGINT
+        foreign_key: products.product_id
+        description: Product on this line. Join to products for category and cost.
+      - name: quantity
+        type: INT
+        description: Units on this line, 1 to 3.
+      - name: unit_price
+        type: NUMERIC(10,2)
+        description: Price charged per unit on this line, before order-level discount.
+    join_rules:
+      - to: orders
+        on: order_items.order_id = orders.order_id
+        cardinality: many-to-one
+      - to: products
+        on: order_items.product_id = products.product_id
+        cardinality: many-to-one
+      - to: returns
+        on: order_items.order_item_id = returns.order_item_id
+        cardinality: one-to-zero-or-one
+        note: In this dataset an item has at most one return row.
+    usage_notes:
+      - Line value is quantity * unit_price. Item-level revenue is SUM(quantity * unit_price).
+      - Item-level revenue is before order discounts, so it matches total_amount + discount_amount, not total_amount.
+      - order_items carries no timestamp. Take dates from orders.order_ts.
+      - Item-level sums can be double-counted for orders placed in one week of September 2025. See the analyst notes on duplicate order_items.

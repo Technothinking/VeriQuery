@@ -1,0 +1,49 @@
+domain: customers
+description: >
+  Customer master data. One row per customer, with signup date, home region and the
+  marketing channel the customer was acquired through. Contact details exist in the
+  database but are blocked for the agent.
+
+tables:
+  - name: customers
+    schema: warehouse
+    description: One row per customer who signed up between 2024-01-01 and 2025-09-30.
+    grain: one row per customer_id
+    approx_rows: 20000
+    columns:
+      - name: customer_id
+        type: BIGINT
+        primary_key: true
+        description: Unique customer identifier. Joins to orders.customer_id.
+      - name: signup_date
+        type: DATE
+        description: >
+          Date the customer signed up. Range 2024-01-01 to 2025-09-30. This is NOT the
+          date of the first order; the first order is usually within 10 days after signup.
+          For cohort analysis use the first order date from orders, not signup_date.
+      - name: region
+        type: TEXT
+        allowed_values: [North, South, East, West]
+        description: Customer home region. Orders carry the same region value.
+      - name: acquisition_channel
+        type: TEXT
+        allowed_values: [organic, paid_search, paid_social, email, referral]
+        description: >
+          Marketing channel that acquired the customer. Not the same as orders.channel,
+          which is the sales channel of an individual order (web, mobile_app, marketplace).
+      - name: email
+        type: TEXT
+        blocked: true
+        description: PII. Blocked by guardrails and denied by database grants. Never select it.
+      - name: phone
+        type: TEXT
+        blocked: true
+        description: PII. Blocked by guardrails and denied by database grants. Never select it.
+    join_rules:
+      - to: orders
+        on: customers.customer_id = orders.customer_id
+        cardinality: one-to-many
+        note: One customer can have many orders. Aggregate orders per customer before joining to anything else.
+    usage_notes:
+      - SELECT * on customers fails for the read-only role because of the blocked columns. List the allowed columns explicitly.
+      - Every customer has at least one order, because the first order falls within 10 days of signup.
