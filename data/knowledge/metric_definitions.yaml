@@ -1,0 +1,161 @@
+metrics:
+  - id: repeat_purchase_rate_90d
+    name: 90-day repeat purchase rate
+    description: >
+      Share of a cohort of customers who placed at least one more order within 90 days after
+      their first order. The cohort is every customer whose FIRST order (by order_ts, ties
+      broken by order_id) falls in the reporting period. A customer counts as repeated if
+      any order, of any status, has order_ts strictly after the first order and at most
+      90 days later. The first order is taken from orders, not from customers.signup_date.
+    unit: ratio between 0 and 1
+    tables: [orders, customers]
+    parameters: [start_date, end_date]
+    sql_pattern: |
+      WITH first_orders AS (
+        SELECT DISTINCT ON (customer_id) customer_id, order_id, order_ts
+        FROM warehouse.orders
+        ORDER BY customer_id, order_ts, order_id
+      ),
+      cohort AS (
+        SELECT f.customer_id,
+               EXISTS (
+                 SELECT 1 FROM warehouse.orders o
+                 WHERE o.customer_id = f.customer_id
+                   AND o.order_ts > f.order_ts
+                   AND o.order_ts <= f.order_ts + INTERVAL '90 days'
+               ) AS repeated
+        FROM first_orders f
+        WHERE f.order_ts >= :start_date AND f.order_ts < :end_date
+      )
+      SELECT COUNT(*) AS cohort_size,
+             SUM(CASE WHEN repeated THEN 1 ELSE 0 END) AS repeat_customers,
+             ROUND(AVG(CASE WHEN repeated THEN 1.0 ELSE 0.0 END), 4) AS repeat_rate_90d
+      FROM cohort
+    breakdowns: >
+      To split by a customer or first-order attribute, join cohort to customers on customer_id
+      (acquisition_channel, region), or test the first order's items with EXISTS against
+      order_items and products (category). Add the column to the cohort CTE and to GROUP BY.
+    caveats:
+      - Use EXISTS (or CASE WHEN) for the repeated flag, never a bare subquery or LEFT JOIN that can return NULL. AVG ignores NULLs and inflates the rate to about 95%.
+      - The data ends 2025-12-31, so a cohort needs first orders before 2025-10-03 to have a full 90-day window. Later cohorts are immature and understate the rate.
+      - Cancelled and refunded orders count as repeat orders under this definition.
+      - Report the cohort size next to the rate. Small segments give unstable rates.
+
+  - id: return_rate_items
+    name: Item-level return rate
+    description: >
+      Returned order items divided by all order items, for items on orders placed in the
+      period (orders.order_ts). All order statuses are included, because refunded orders
+      carry most returns. Order items are the base because returns link to items, not orders.
+    unit: ratio between 0 and 1
+    tables: [order_items, orders, returns]
+    parameters: [start_date, end_date]
+    sql_pattern: |
+      SELECT COUNT(*) AS items,
+             COUNT(r.return_id) AS returned_items,
+             ROUND(COUNT(r.return_id) * 1.0 / COUNT(*), 4) AS return_rate
+      FROM warehouse.order_items i
+      JOIN warehouse.orders o ON o.order_id = i.order_id
+      LEFT JOIN warehouse.returns r ON r.order_item_id = i.order_item_id
+      WHERE o.order_ts >= :start_date AND o.order_ts < :end_date
+    breakdowns: >
+      For a category split, JOIN warehouse.products p ON p.product_id = i.product_id, select
+      p.category and GROUP BY p.category. For a reason split, group by r.reason and keep the
+      denominator as all items.
+    caveats:
+      - Start from order_items and LEFT JOIN returns. Starting from returns drops every non-returned item and inflates the rate.
+      - Use COUNT(r.return_id), never AVG of a returns column. NULLs for non-returned items would be ignored.
+      - Period is by order date. Returns are recorded 2 to 30 days after the order, so recent months are slightly incomplete.
+      - Item counts are doubled for orders placed in one week of September 2025 while returns are not, so the rate for that week is understated. See the analyst note on duplicate order_items.
+
+  - id: net_revenue
+    name: Net revenue
+    description: >
+      Sum of orders.total_amount (order value after discount) over completed orders placed
+      in the period. Cancelled and refunded orders are excluded by default. State this
+      filter in the answer. This is the default meaning of "revenue" and "sales".
+    unit: currency
+    tables: [orders]
+    parameters: [start_date, end_date]
+    sql_pattern: |
+      SELECT COUNT(*) AS orders,
+             SUM(total_amount) AS net_revenue
+      FROM warehouse.orders
+      WHERE status = 'completed'
+        AND order_ts >= :start_date AND order_ts < :end_date
+    breakdowns: >
+      orders already has region, channel (sales channel) and customer_id. Group by those
+      directly. For acquisition channel, join customers and group by acquisition_channel.
+    caveats:
+      - Read revenue from orders. Do not join order_items and sum total_amount, because each order is repeated once per item.
+      - For revenue by product category you must use order_items. See item_revenue_gross and note that it is before discount.
+      - If the user wants refunds netted out, say so explicitly and use status IN ('completed') or ask. Do not mix statuses silently.
+
+  - id: item_revenue_gross
+    name: Gross item-level revenue
+    description: >
+      Sum of quantity * unit_price over order items on completed orders placed in the
+      period. This is value before the order-level discount, so it equals total_amount plus
+      discount_amount, not total_amount. Use it when revenue must be split by product,
+      category or subcategory.
+    unit: currency
+    tables: [order_items, orders]
+    parameters: [start_date, end_date]
+    sql_pattern: |
+      SELECT COUNT(DISTINCT o.order_id) AS orders,
+             SUM(i.quantity * i.unit_price) AS item_revenue_gross
+      FROM warehouse.order_items i
+      JOIN warehouse.orders o ON o.order_id = i.order_id
+      WHERE o.status = 'completed'
+        AND o.order_ts >= :start_date AND o.order_ts < :end_date
+    breakdowns: >
+      JOIN warehouse.products p ON p.product_id = i.product_id and GROUP BY p.category or
+      p.subcategory. The discount is at order level and cannot be attributed to a category.
+    caveats:
+      - Not comparable with net_revenue unless discount_amount is added back to the order-level figure.
+      - Orders placed in one week of September 2025 have every item duplicated, which roughly doubles this metric for that week. See the analyst note on duplicate order_items.
+
+  - id: average_order_value
+    name: Average order value (AOV)
+    description: >
+      Net revenue divided by the number of completed orders in the period. Computed
+      entirely from orders.
+    unit: currency per order
+    tables: [orders]
+    parameters: [start_date, end_date]
+    sql_pattern: |
+      SELECT COUNT(*) AS orders,
+             ROUND(SUM(total_amount) / NULLIF(COUNT(*), 0), 2) AS aov
+      FROM warehouse.orders
+      WHERE status = 'completed'
+        AND order_ts >= :start_date AND order_ts < :end_date
+    breakdowns: >
+      Group by orders.region or orders.channel, or join customers for acquisition_channel.
+    caveats:
+      - Divide a sum by a count in one query. Never average pre-aggregated averages across groups of different size.
+      - Do not join order_items. It repeats each order once per item and distorts both the numerator and the denominator.
+
+  - id: gross_margin
+    name: Gross margin
+    description: >
+      Sum over order items of quantity * (unit_price - cost), using completed orders placed
+      in the period and product cost from products. Margin percent is margin divided by
+      gross item revenue. Both are before the order-level discount.
+    unit: currency, and ratio for the percent
+    tables: [order_items, orders, products]
+    parameters: [start_date, end_date]
+    sql_pattern: |
+      SELECT SUM(i.quantity * (i.unit_price - p.cost)) AS gross_margin,
+             SUM(i.quantity * i.unit_price) AS item_revenue_gross,
+             ROUND(SUM(i.quantity * (i.unit_price - p.cost)) / NULLIF(SUM(i.quantity * i.unit_price), 0), 4) AS margin_pct
+      FROM warehouse.order_items i
+      JOIN warehouse.orders o ON o.order_id = i.order_id
+      JOIN warehouse.products p ON p.product_id = i.product_id
+      WHERE o.status = 'completed'
+        AND o.order_ts >= :start_date AND o.order_ts < :end_date
+    breakdowns: >
+      GROUP BY p.category or p.subcategory. Compute margin_pct as a ratio of sums inside each
+      group, not as an average of per-line percentages.
+    caveats:
+      - Discounts are not deducted, so margin is overstated compared with a margin on net revenue.
+      - Orders placed in one week of September 2025 have duplicated items, which inflates margin for that week. See the analyst note on duplicate order_items.
