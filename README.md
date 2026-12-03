@@ -18,5 +18,5 @@ make test
 - [x] Week 1 Day 2: warehouse DDL + generator
 - [x] Week 1 Day 3: planted anomalies + data tests
 - [x] Week 1 Day 4: app schema, `agent_rw` / `agent_ro` roles
-- [ ] Week 1 Day 5: knowledge sources
+- [x] Week 1 Day 5: knowledge sources (data dictionary, metric definitions, analyst notes)
 - [ ] Week 1 Day 6: schemas, config loader, `/health`, Checkpoint 1

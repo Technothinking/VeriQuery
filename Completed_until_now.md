@@ -11,8 +11,8 @@ Environment: Windows, Command Prompt, Docker Desktop, Python venv. GNU Make is i
 | 2 | Warehouse DDL (Alembic) + synthetic data generator | Done |
 | 3 | Planted anomalies + data tests | Done |
 | 4 | App schema (SQLAlchemy + Alembic), `agent_rw` / `agent_ro` roles | Done, `pytest -m week1` green |
-| 5 | Knowledge sources (data dictionary, metric definitions, analyst notes) | Next |
-| 6 | Pydantic schemas, config loader, logging, FastAPI `/health`, Checkpoint 1 | Pending |
+| 5 | Knowledge sources (data dictionary, metric definitions, analyst notes) | Done, 45 `week1` tests green |
+| 6 | Pydantic schemas, config loader, logging, FastAPI `/health`, Checkpoint 1 | Next |
 
 
 ## Day 1: Scaffold
@@ -218,3 +218,73 @@ docker compose exec db psql -U agent_ro -d analytics -c "SELECT email FROM custo
 - Later reminders:
   - The LangGraph Postgres checkpointer (Week 3 Day 1) creates its own tables, and `agent_rw` will need grants on them.
   - The vector index is added in Week 2 Day 5.
+
+
+## Day 5: Knowledge sources
+
+**Design decisions**
+- The knowledge base is hand-written from the schema, the generator logic and the quirks found on Days 2-4. It is not generated from the database. It is what the RAG layer retrieves from Week 2 on.
+- All dictionary files share one structure (`domain` → `tables` → `columns`, plus `join_rules` and `usage_notes`) so the Week 2 Day 3 tree builder can walk them as domain → table → column.
+- PII columns carry `blocked: true`. The Week 5 SQL guard can read the flag, and a test keeps it equal to `blocked_columns` in `sql_policy.yaml`.
+- The planted answer (`paid_social` + `Home & Kitchen`) and the Electronics return spike appear nowhere in the knowledge files. A test enforces this. The agent has to find them through analysis.
+- The only planted quirk that is documented is the duplicate `order_items` week, with exact dates, because the plan treats it as known data knowledge.
+- `past_analyses/` stays empty. The plan only fills it from Week 4 memory onward.
+
+**Built**
+- `data/knowledge/data_dictionary/`: five YAMLs covering all six warehouse tables.
+  - `customers.yaml`: blocked `email` / `phone`, the `signup_date` vs first-order warning, and the `acquisition_channel` vs `orders.channel` distinction.
+  - `products.yaml`: category and subcategory lists, quoting of `'Home & Kitchen'`, `unit_price` vs `price`.
+  - `orders.yaml`: `orders` and `order_items`, with the main fan-out warning (aggregate items per order before joining).
+  - `returns.yaml`: returns link to items rather than orders, the LEFT JOIN direction, and the NULL-averaging warning.
+  - `marketing.yaml`: the many-to-many warning against `customers`, ratio-of-sums rules, and no CAC after September 2025.
+- `data/knowledge/metric_definitions.yaml`: six metrics, each with a description, parameters (`:start_date`, `:end_date`, half-open range), a tested SQL pattern, a breakdown hint and caveats: `repeat_purchase_rate_90d`, `return_rate_items`, `net_revenue`, `item_revenue_gross`, `average_order_value`, `gross_margin`.
+- `data/knowledge/analyst_notes/`: nine notes, each with front matter (`title`, `topic`, `tags`, `applies_to`), one topic per note and `##` sections ready for chunking.
+  - `duplicate_order_items_week.md`: the 2025-09-08 to 09-14 duplication, affected and unaffected metrics, detection ratio, and the halving fix (not DISTINCT).
+  - `null_averaging_trap.md`: wrong vs right patterns, including the real ~95% repeat-rate bug from Day 2.
+  - `blocked_pii_columns.md`: blocked columns, `SELECT *` on `customers`, and what to do when contact details are requested.
+  - `cohort_definition_first_order.md`: first-order cohorts, and the EXISTS category flag so segments add up to the cohort.
+  - `order_status_handling.md`: default status filter per metric, and return behaviour by status.
+  - `returns_item_level_fanout.md`: item-level patterns and the self-check (numerator at most the denominator).
+  - `q3_cohort_data_maturity.md`: first orders must be before 2025-10-03 for a full 90-day window, signups stop at 2025-09-30, and Q4 2025 cohort rates and new-customer counts are not real signals.
+  - `order_vs_item_level_revenue.md`: net vs gross, a reconciliation control query, and typical mismatches.
+  - `read_only_role_and_search_path.md`: what `agent_ro` can touch, limits, and how to read each class of SQL error.
+- **Tests:**
+  - `tests/integration/test_metric_sql.py`: runs every metric `sql_pattern` as `agent_ro` against the real database and checks loose sanity ranges that do not encode the planted values.
+  - `tests/unit/test_knowledge.py`: dictionary structure, table and column lists vs the generator's `TABLES`, allowed values vs the generator's constants, blocked flags vs `sql_policy.yaml`, metric file structure, note front matter and unique titles, 8-10 notes, and no leakage of the planted answer.
+
+**Checks run against the database (all matched)**
+- Row counts of `orders` and `order_items` close to the estimates in the dictionary. `returns` rows equal distinct returned items (at most one return per item), and `marketing_spend` has 2,924 rows over 4 channels.
+- Return share by order status: about 90% refunded, about 0% cancelled, a little above 5% completed.
+- Q3 2025 repeat-rate metric through `agent_ro`: cohort 2,932, `repeat_rate_90d` 0.4216. The overall figure sits below the Day 2 baseline of about 0.45 because the planted drop pulls it down.
+- First orders appear in all three statuses. A large share of first orders contain more than one category. Some orders have more than one returned item. Cancelled orders keep real amounts.
+- Item-level vs order-level value reconciles for every order outside the duplicate week, and mismatches for every order inside it.
+- Last first order is around 2025-10-10, with a small Q4 2025 cohort.
+
+**Fixes along the way**
+- `customers.yaml`: my first usage note said some customers may never order. Wrong, because every customer's first order falls within 10 days of signup, before the data ends. Replaced with "Every customer has at least one order."
+- Analyst note 1 recommends weighting the duplicated week's lines by 0.5, not `SELECT DISTINCT`. The generator can put the same product on two lines of one order, so DISTINCT would merge legitimate lines. The duplication is exact, so halving is correct.
+
+**Notable behaviour**
+- Three metrics are intentionally defined on different bases: revenue-type metrics use completed orders only, the return rate uses all statuses, and the repeat rate counts any order status. Every caveat says so, and the agent must state its filter in each answer. This feeds the Week 5 output guard.
+- Segments built from a category flag must add up to the cohort size. The Week 4 aggregator can use this as a consistency check on sub-agent findings.
+
+**Run**
+```bat
+python -m pytest tests/unit/test_knowledge.py -q
+python -m pytest tests/integration/test_metric_sql.py -q
+make fmt
+make lint
+make test-week1
+```
+`test_knowledge.py` shows 8 passed, `test_metric_sql.py` shows 7 passed, and `make test-week1` shows 45 passed (30 from Days 1-4, plus 7, plus 8).
+
+## What's next
+
+- **Day 6:** Pydantic models from section 5 of the plan (`schemas/plan.py`, `sql.py`, `answer.py`, `guardrails.py`, `state.py`, plus `eval.py`, `gateway.py` and `api.py`), the full config loader in `core/config.py`, structured logging, and a FastAPI app with `/health`. Then **Checkpoint 1**: `make up` starts everything, `pytest -m week1` passes, the planted drop is visible by hand, and `agent_ro` is restricted as required.
+- Later reminders carried over from Day 4:
+  - The LangGraph Postgres checkpointer (Week 3 Day 1) creates its own tables, and `agent_rw` will need grants on them.
+  - The vector index is added in Week 2 Day 5.
+- New for Week 2:
+  - The tree builder (Day 3) reads the data dictionary YAMLs as they are.
+  - The vector ingest (Day 5) chunks the analyst notes by heading and keeps the front matter as chunk metadata.
+  - The retrieval eval (Day 6) can use the note topics and `applies_to` fields as gold sources.
