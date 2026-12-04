@@ -1,4 +1,4 @@
-# VeriQuery: Implementation Progress (Week 1, Days 1-4)
+# VeriQuery: Implementation Progress (Week 1, Days 1-6)
 
 Trustworthy Analytics Agent: multi-agent RAG text-to-SQL with guardrails, evaluation and an LLM gateway.
 Environment: Windows, Command Prompt, Docker Desktop, Python venv. GNU Make is installed (`winget install ezwinports.make`) and used for all routine commands; the raw commands still work and are listed below.
@@ -12,7 +12,7 @@ Environment: Windows, Command Prompt, Docker Desktop, Python venv. GNU Make is i
 | 3 | Planted anomalies + data tests | Done |
 | 4 | App schema (SQLAlchemy + Alembic), `agent_rw` / `agent_ro` roles | Done, `pytest -m week1` green |
 | 5 | Knowledge sources (data dictionary, metric definitions, analyst notes) | Done, 45 `week1` tests green |
-| 6 | Pydantic schemas, config loader, logging, FastAPI `/health`, Checkpoint 1 | Next |
+| 6 | Pydantic schemas, config loader, logging, FastAPI `/health`, Checkpoint 1 | Done, 80 `week1` tests green |
 
 
 ## Day 1: Scaffold
@@ -278,13 +278,48 @@ make test-week1
 ```
 `test_knowledge.py` shows 8 passed, `test_metric_sql.py` shows 7 passed, and `make test-week1` shows 45 passed (30 from Days 1-4, plus 7, plus 8).
 
+## Day 6: Schemas, config, logging, API
+
+**Design decisions**
+- Schemas follow section 5 of the plan exactly. One addition: `FinalAnswer.confidence` is bounded 0 to 1, matching the `min_confidence` threshold scale. `schemas/guardrails.py` uses the same `Literal` values as the CHECK constraints in migration 0002, and a test enforces that.
+- `AgentState` is a `TypedDict` with `operator.add` reducers on the four list fields (`sql_candidates`, `results`, `findings`, `guardrail_events`). `state.py` deliberately has no `from __future__ import annotations`, so LangGraph can read the `Annotated` reducers.
+- `core/config.py`: the Day 4 helpers (`load_settings`, `embedding_dim`, `sql_timeout_ms`) are unchanged, because migrations and `models.py` import them. New code uses `get_settings()`, a validated typed `Settings` covering `settings.yaml`, `gateway_routing.yaml`, `users.yaml`, the three guardrail YAMLs and the environment. `reload_settings()` clears the caches.
+- `python-dotenv` is now a declared dependency (it was already imported).
+- Errors (`core/errors.py`) carry a stable `code` and an HTTP status, and the API maps any `AgentError` to a JSON response. Logging is structlog with JSON or console output and run-context binding. IDs are UUID4 strings.
+- FastAPI uses a `create_app()` factory. `/health` returns 200 with `database: up`, or 503 with `status: degraded` when the app database is unreachable.
+
+**Built**
+- `schemas/{plan,sql,answer,guardrails,state,eval,gateway,api}.py`
+- `core/{config,logging,ids,errors}.py`
+- `api/{main,deps}.py`, `api/routes/health.py`
+- `db/session.py`: 3-second connect timeout on both engines (`DB_CONNECT_TIMEOUT_S` to override)
+- Tests: `test_schemas.py` (10), `test_config.py` (10), `test_core.py` (7), `test_api_health.py` (4), `test_session.py` (2), `test_api_health_db.py` (2, integration)
+
+**Fixes along the way**
+- With the database container stopped, `/health` hung instead of returning 503. The engines had no connect timeout, so the OS default (20s or more on Windows) applied. Both engines now use a 3-second timeout, and a unit test checks that an unreachable database fails fast.
+
+**Run**
+```bat
+make test-week1
+uvicorn analytics_agent.api.main:app --port 8000
+curl -i http://localhost:8000/health
+```
+
+## Checkpoint 1: passed
+
+| Criterion | State |
+| --- | --- |
+| `make up` starts everything (Postgres + pgvector; later services arrive in their weeks) | Met |
+| `pytest -m week1` passes | 80 tests green |
+| Planted Q3 drop for `paid_social` + `Home & Kitchen` visible by hand (`make check`) | Met |
+| `agent_ro` reads approved tables, cannot write, cannot read `email` | Met |
+
 ## What's next
 
-- **Day 6:** Pydantic models from section 5 of the plan (`schemas/plan.py`, `sql.py`, `answer.py`, `guardrails.py`, `state.py`, plus `eval.py`, `gateway.py` and `api.py`), the full config loader in `core/config.py`, structured logging, and a FastAPI app with `/health`. Then **Checkpoint 1**: `make up` starts everything, `pytest -m week1` passes, the planted drop is visible by hand, and `agent_ro` is restricted as required.
-- Later reminders carried over from Day 4:
-  - The LangGraph Postgres checkpointer (Week 3 Day 1) creates its own tables, and `agent_rw` will need grants on them.
-  - The vector index is added in Week 2 Day 5.
-- New for Week 2:
+- **Week 2, Day 1: Gateway core.** FastAPI gateway with one chat endpoint, a LiteLLM provider adapter, and logging of tokens, cost and latency to `gateway_usage`. This is where the `TBD` model names in `gateway_routing.yaml` and `settings.yaml` (embedding model) get real values.
+- Carried over:
+  - The LangGraph Postgres checkpointer (Week 3, Day 1) creates its own tables, and `agent_rw` will need grants on them.
+  - The vector index is added in Week 2, Day 5.
   - The tree builder (Day 3) reads the data dictionary YAMLs as they are.
   - The vector ingest (Day 5) chunks the analyst notes by heading and keeps the front matter as chunk metadata.
-  - The retrieval eval (Day 6) can use the note topics and `applies_to` fields as gold sources.
+  - The retrieval eval (Day 6) can use note topics and `applies_to` as gold sources.

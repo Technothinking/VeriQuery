@@ -12,11 +12,18 @@ make migrate
 make seed
 make test
 ```
-
 ## Status
 - [x] Week 1 Day 1: scaffold
 - [x] Week 1 Day 2: warehouse DDL + generator
 - [x] Week 1 Day 3: planted anomalies + data tests
 - [x] Week 1 Day 4: app schema, `agent_rw` / `agent_ro` roles
 - [x] Week 1 Day 5: knowledge sources (data dictionary, metric definitions, analyst notes)
-- [ ] Week 1 Day 6: schemas, config loader, `/health`, Checkpoint 1
+- [x] Week 1 Day 6: Pydantic schemas, config loader, structured logging, FastAPI `/health`
+- [x] **Checkpoint 1 passed** (80 `week1` tests green)
+- [ ] Week 2: LLM gateway and retrieval
+
+## Run the API
+```bash
+uvicorn analytics_agent.api.main:app --port 8000
+curl http://localhost:8000/health
+```
