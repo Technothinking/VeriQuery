@@ -1,4 +1,4 @@
-# VeriQuery: Implementation Progress (Week 1, Days 1-6; Week 2, Days 1-2)
+# VeriQuery: Implementation Progress (Week 1, Days 1-6; Week 2, Days 1-4)
 
 Trustworthy Analytics Agent: multi-agent RAG text-to-SQL with guardrails, evaluation and an LLM gateway.
 Environment: Windows, Command Prompt, Docker Desktop, Python venv. GNU Make is installed (`winget install ezwinports.make`) and used for all routine commands; the raw commands still work and are listed below.
@@ -15,7 +15,8 @@ Environment: Windows, Command Prompt, Docker Desktop, Python venv. GNU Make is i
 | 6 | Pydantic schemas, config loader, logging, FastAPI `/health`, Checkpoint 1 | Done, 80 `week1` tests green |
 | W2 D1 | Gateway core (chat endpoint, LiteLLM adapter, usage logging) | Done |
 | W2 D2 | Gateway controls (fallback, budget, rate limit, cache) | Done, 31 `week2` tests green |
-
+| W2 D3 | Tree index builder | Done, 65 nodes stored, 46 `week2` tests green |
+| W2 D4 | Tree navigator + gateway client | Done, 69 `week2` tests green, `week1` still 80 |
 
 ## Day 1: Scaffold
 
@@ -423,14 +424,6 @@ The same call twice shows `cache_hit: true` the second time.
 - Cost is LiteLLM's list-price estimate, not a bill.
 - Cache, limiter and their counters live in process memory and reset on a gateway restart. Restart the gateway after code or config changes (no auto-reload).
 
-## What's next
-
-- **Week 2, Day 3: Tree index builder.** Convert `data/knowledge/data_dictionary/*.yaml` into `app.tree_nodes` (domain, table, column), with an LLM summary per node through the gateway `fast` tier. Expect roughly 50 nodes, so the builder should tolerate the free-tier rate limit (the gateway waits up to 10 s, then returns 429) and benefits from the cache on reruns.
-- Carried over:
-  - The gateway only has a chat endpoint. Embeddings for Day 5 (vector RAG) need a decision: add an embeddings route to the gateway or call the embedding model separately. `embedding.model` in `configs/settings.yaml` is still `TBD`, and `dim: 768` must match the model's output size.
-  - The vector index is added in Day 5 once the embedding model is chosen.
-  - The LangGraph Postgres checkpointer (Week 3, Day 1) creates its own tables, and `agent_rw` will need grants on them.
-  - The `judge` tier's primary (Gemma) is flaky on the free tier. Revisit before Week 5, ideally with a model from a different family than the generator.
 
 ## Week 2, Day 3: Tree index builder (done)
 
@@ -439,3 +432,66 @@ The same call twice shows `cache_hit: true` the second time.
 - Make targets: `make tree`, `make tree-offline`, `make tree-show`.
 - Bug found: PyYAML (YAML 1.1) parses an unquoted `on:` key as boolean `True`, so `jr["on"]` raised KeyError. `_join_condition` handles it, with a regression test.
 - Result: 65 LLM summaries, 0 fallbacks, `week1` 80 and `week2` 46 green.
+
+---
+
+## Week 2, Day 4: Tree navigator (done)
+
+**Design decisions**
+- The navigator is a LangChain Runnable. It starts at a root, asks a chooser which children are relevant, descends up to a depth cap, and returns the reached nodes with their path as provenance. No embeddings: the model reads the summaries the Day 3 builder wrote.
+- The chooser is pluggable (`Chooser` protocol), so the navigation logic is tested without the DB or an LLM. `LLMChooser` asks the gateway `fast` tier for `{"select": [numbers]}` over the numbered children (title and summary). `KeywordChooser` scores lexical overlap between the question and each child's title (weight 2) and summary, and is the fallback.
+- A node with exactly one child is descended without an LLM call. Four of the five domains have a single table, so this saves calls.
+- Branch limits per node kind: root 2, domain 3, table 6. Depth cap defaults to 4, and a per-question cap of 20 LLM calls switches to the keyword chooser once exhausted (`keyword_budget`). Retrieval degrades to keyword matching and never fails outright.
+- An unparsable model answer or a gateway error falls back to the keyword chooser (`keyword_fallback`). An empty selection `{"select": []}` is respected and prunes the branch.
+- Hits carry `role`: `leaf` for selected nodes, `context` for the parent table of a selected column, join-rules or usage-notes leaf (grain and description matter for SQL generation). Each hit has a `trail` (root to node) and the `path` as provenance, and `to_dict()` gives the shape for `AgentState.retrieved_context`.
+- `app.tree_nodes` has no `kind` column, so `load_tree()` infers kinds from level, path and shape. The navigator can be built from the stored trees (`TreeNavigator.from_db`) or from in-memory trees (tests).
+- `langchain_core` is imported lazily inside `as_runnable()`, because CI installs only the `dev` extra.
+- New `gateway/client.py` (small addition to the plan's tree, like `usage.py` and `ratelimit.py`): the shared HTTP client for every in-project LLM call. It waits on 429 `rate_limited`, backs off on 502, retries an empty answer once with the gateway cache bypassed, and raises `BudgetExceededError`, `ConfigError`, `InputRejected` or `GatewayError`. Week 3's nodes will reuse it.
+
+**Built**
+- `gateway/client.py`: `GatewayClient.chat(messages, tier, caller, run_id, ...) -> ChatResponse`.
+- `rag/tree_index/models.py`: added `TreeHit`, `NavigationStep`, `NavigationResult` (`TreeNodeSpec` and `PARENT_KINDS` unchanged).
+- `rag/tree_index/navigator.py`: `load_tree`, `KeywordChooser`, `LLMChooser`, `TreeNavigator` (`navigate`, `as_runnable`, `from_db`), and a CLI.
+- Tests (23 new):
+  - `tests/unit/test_gateway_client.py` (5): success, 429 wait then success, budget exceeded without retry, persistent 502 raising, empty answer retried with cache bypass.
+  - `tests/unit/test_tree_navigator.py` (15): descent with provenance and table context, single-child auto-descent, depth cap, empty selection pruning, LLM-call budget fallback, keyword chooser on domains and metrics, LLM chooser prompt and parsing (fences, limit, out-of-range numbers), fallback on unparsable answer and gateway error, `_parse_selection`, Runnable `invoke` and `batch`, unknown `doc_id`.
+  - `tests/integration/test_tree_navigator_db.py` (3): stored trees match the YAML-built trees with all summaries present, inferred node kinds (1 root, 5 domains, 6 tables, 34 columns, 6 join_rules, 6 usage_notes; metrics: 1 root and 6 metrics), keyword navigation from the database.
+- Totals: `week2` 69 tests (46 + 23), `week1` still 80.
+
+**Run**
+```bat
+make fmt
+make lint
+make test-week2
+make test-week1
+make gateway
+python -m analytics_agent.rag.tree_index.navigator "How is the 90-day repeat purchase rate defined?"
+python -m analytics_agent.rag.tree_index.navigator "Why does summing total_amount double count after joining order_items?"
+python -m analytics_agent.rag.tree_index.navigator "Can I get customer email addresses?" --content
+python -m analytics_agent.rag.tree_index.navigator "..." --keyword
+```
+Options: `--doc data_dictionary|metrics`, `--keyword` (no LLM), `--content` (print full node content), `--max-depth N`. The CLI prints the navigation steps with their method, then the hits.
+
+**Verified live (LLM mode)**
+- The repeat-rate definition question lands on `metrics/repeat_purchase_rate_90d`.
+- The `total_amount` double-count question reaches the `orders` table (as context) plus its join-rules or usage-notes leaf.
+- The email question reaches `customers.email` (flagged BLOCKED) with the `customers` table as context.
+- Step methods are `llm` or `auto`, with no fallbacks, and call counts stay low.
+
+**Notable behaviour**
+- Retrieval quality depends on the Day 3 summaries, because the model chooses branches from summaries alone. If Day 6's retrieval eval shows misses, improving the summary prompt (bump `PROMPT_VERSION` in `builder.py`) is the first lever.
+- Each question costs roughly 2 to 6 `fast`-tier calls. With the free-tier `rpm` limits, the 30-question retrieval eval in Day 6 will take a few minutes unless the gateway cache already holds the answers.
+- The gateway cache and rate limiter live in the gateway process memory, so they reset on restart.
+- `builder.py`'s `GatewaySummarizer` still has its own retry logic. It could be switched to `GatewayClient` later, but its tests monkeypatch `builder.time.sleep`, so it was left alone.
+
+## What's next
+
+- **Week 2, Day 5: Vector RAG.** Ingest `analyst_notes/*.md` (and `past_analyses/` once it has content) into `app.knowledge_chunks`, chunked by heading with the front matter (`title`, `topic`, `tags`, `applies_to`) kept as chunk metadata. Implement retrieval with metadata filters and add the vector index.
+- Decisions needed first:
+  - Choose the embedding model. `embedding.model` in `configs/settings.yaml` is still `TBD`, and `embedding.dim: 768` must match the model's output size.
+  - Decide whether embeddings go through a new gateway route or a separate call. The gateway currently has only a chat endpoint, and the plan says every model call goes through it.
+  - The vector index (HNSW has a 2000-dimension limit) is added once the model is chosen.
+- Carried over:
+  - The LangGraph Postgres checkpointer (Week 3, Day 1) creates its own tables, and `agent_rw` will need grants on them.
+  - The `judge` tier's primary (Gemma) is flaky on the free tier. Revisit before Week 5, ideally with a model from a different family than the generator.
+  - Day 6's retrieval router merges tree and vector hits with provenance. `TreeHit.to_dict()` is already shaped for that.
