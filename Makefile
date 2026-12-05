@@ -1,4 +1,4 @@
-.PHONY: install up down reset migrate seed test test-unit test-int test-week1 test-week2 gateway lint fmt psql check
+.PHONY: install up down reset migrate seed test test-unit test-int test-week1 test-week2 gateway lint fmt psql check tree tree-offline tree-show
 
 install:
 	pip install -e ".[dev,agent,ui]"
@@ -51,3 +51,12 @@ test-week2:
 
 gateway:
 	uvicorn analytics_agent.gateway.app:app --port 8001
+
+tree:
+	python -m analytics_agent.rag.tree_index.builder
+
+tree-offline:
+	python -m analytics_agent.rag.tree_index.builder --no-llm
+
+tree-show:
+	python -m analytics_agent.rag.tree_index.builder --show

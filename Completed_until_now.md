@@ -431,3 +431,11 @@ The same call twice shows `cache_hit: true` the second time.
   - The vector index is added in Day 5 once the embedding model is chosen.
   - The LangGraph Postgres checkpointer (Week 3, Day 1) creates its own tables, and `agent_rw` will need grants on them.
   - The `judge` tier's primary (Gemma) is flaky on the free tier. Revisit before Week 5, ideally with a model from a different family than the generator.
+
+## Week 2, Day 3: Tree index builder (done)
+
+- `rag/tree_index/models.py` (`TreeNodeSpec`) and `rag/tree_index/builder.py`. Two trees in `app.tree_nodes`: `data_dictionary` (root, domain, table, then column / join_rules / usage_notes) and `metrics` (root, metric). 65 nodes: 58 + 7.
+- Summaries are written bottom-up through the gateway `fast` tier. A local cache (`data/generated/tree_summaries.json`) plus retry on 429/502 makes reruns cheap, and `--no-llm` gives deterministic summaries. The old tree is replaced only after all summaries succeed.
+- Make targets: `make tree`, `make tree-offline`, `make tree-show`.
+- Bug found: PyYAML (YAML 1.1) parses an unquoted `on:` key as boolean `True`, so `jr["on"]` raised KeyError. `_join_condition` handles it, with a regression test.
+- Result: 65 LLM summaries, 0 fallbacks, `week1` 80 and `week2` 46 green.
