@@ -1,4 +1,4 @@
 tiers:
-  fast:   { primary: TBD, fallback: TBD, per_run_budget_usd: 0.05, cache: true }
-  strong: { primary: TBD, fallback: TBD, per_run_budget_usd: 0.50, cache: true }
-  judge:  { primary: TBD, fallback: TBD, per_run_budget_usd: 1.00, cache: false }
+  fast:   { primary: gemini/gemini-3.5-flash-lite, fallback: gemini/gemini-3.8-flash, per_run_budget_usd: 0.05, per_run_max_tokens: 300000, timeout_s: 20, rpm: 15, cache: true }
+  strong: { primary: gemini/gemini-3.8-flash, fallback: gemini/gemini-4-hydrogen, per_run_budget_usd: 0.50, per_run_max_tokens: 300000, timeout_s: 60, rpm: 10, cache: true }
+  judge:  { primary: gemini/gemma-4-31b-it, fallback: gemini/gemini-4-hydrogen, per_run_budget_usd: 1.00, per_run_max_tokens: 300000, timeout_s: 90, rpm: 10, cache: false }

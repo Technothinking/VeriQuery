@@ -76,3 +76,10 @@ class ApprovalRejected(AgentError):
 
     code = "approval_rejected"
     http_status = 409
+
+
+class RateLimitedError(AgentError):
+    """Every candidate model for the tier is over its local requests-per-minute limit."""
+
+    code = "rate_limited"
+    http_status = 429

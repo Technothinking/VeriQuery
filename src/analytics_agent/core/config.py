@@ -86,6 +86,11 @@ class GatewayTierConfig(BaseModel):
     primary: str
     fallback: str
     per_run_budget_usd: float = Field(gt=0)
+    per_run_max_tokens: int = Field(
+        default=300_000, gt=0
+    )  # input + output tokens, per run and tier
+    timeout_s: float = Field(default=60.0, gt=0)
+    rpm: int | None = Field(default=None, gt=0)  # requests per minute, per model; None = unlimited
     cache: bool = False
 
 

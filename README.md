@@ -20,7 +20,9 @@ make test
 - [x] Week 1 Day 5: knowledge sources (data dictionary, metric definitions, analyst notes)
 - [x] Week 1 Day 6: Pydantic schemas, config loader, structured logging, FastAPI `/health`
 - [x] **Checkpoint 1 passed** (80 `week1` tests green)
-- [ ] Week 2: LLM gateway and retrieval
+- [x] Week 2 Day 1: gateway core (`make gateway`, port 8001)
+- [x] Week 2 Day 2: gateway controls (fallback, per-run budget, rate limit, exact-match cache)
+- [ ] Week 2 Day 3-6: tree index, navigator, vector RAG, retrieval router
 
 ## Run the API
 ```bash

@@ -1,4 +1,4 @@
-# VeriQuery: Implementation Progress (Week 1, Days 1-6)
+# VeriQuery: Implementation Progress (Week 1, Days 1-6; Week 2, Days 1-2)
 
 Trustworthy Analytics Agent: multi-agent RAG text-to-SQL with guardrails, evaluation and an LLM gateway.
 Environment: Windows, Command Prompt, Docker Desktop, Python venv. GNU Make is installed (`winget install ezwinports.make`) and used for all routine commands; the raw commands still work and are listed below.
@@ -13,6 +13,8 @@ Environment: Windows, Command Prompt, Docker Desktop, Python venv. GNU Make is i
 | 4 | App schema (SQLAlchemy + Alembic), `agent_rw` / `agent_ro` roles | Done, `pytest -m week1` green |
 | 5 | Knowledge sources (data dictionary, metric definitions, analyst notes) | Done, 45 `week1` tests green |
 | 6 | Pydantic schemas, config loader, logging, FastAPI `/health`, Checkpoint 1 | Done, 80 `week1` tests green |
+| W2 D1 | Gateway core (chat endpoint, LiteLLM adapter, usage logging) | Done |
+| W2 D2 | Gateway controls (fallback, budget, rate limit, cache) | Done, 31 `week2` tests green |
 
 
 ## Day 1: Scaffold
@@ -323,3 +325,109 @@ curl -i http://localhost:8000/health
   - The tree builder (Day 3) reads the data dictionary YAMLs as they are.
   - The vector ingest (Day 5) chunks the analyst notes by heading and keeps the front matter as chunk metadata.
   - The retrieval eval (Day 6) can use note topics and `applies_to` as gold sources.
+
+
+---
+
+# Week 2: Gateway and retrieval (Days 1-2)
+
+## Status at a glance (Week 2)
+
+| Day | Scope | Status |
+| --- | --- | --- |
+| 1 | Gateway core: FastAPI chat endpoint, LiteLLM adapter, usage logging | Done |
+| 2 | Gateway controls: fallback, per-run budget, rate limit, exact-match cache | Done, 31 `week2` tests green, `week1` still 80 |
+| 3 | Tree index builder | Next |
+| 4 | Tree navigator | Pending |
+| 5 | Vector RAG | Pending |
+| 6 | Retrieval router + retrieval eval | Pending |
+
+## Week 2, Day 1: Gateway core
+
+**Design decisions**
+- Every model call in the project goes through the gateway. Only `gateway/providers.py` talks to a provider (via LiteLLM, imported lazily so unit tests run without it). Only the gateway holds provider keys (`GEMINI_API_KEY` in `.env`).
+- The gateway is a separate FastAPI app (`gateway/app.py`, port 8001), independent of the main API on port 8000.
+- Endpoints are plain `def` so FastAPI runs them in worker threads (LiteLLM and SQLAlchemy are synchronous).
+- Usage logging is best-effort: a failed insert into `app.gateway_usage` logs a warning and never fails the user's request.
+- Model names are real values now. Free-tier Gemini only, so `configs/gateway_routing.yaml` uses the model ids available to my key (checked with `scripts/list_models.py`, which prints every `gemini/<id>` the key can call).
+- Small addition to the plan's file list: `gateway/usage.py` (DB logging and the usage report), kept out of `app.py` so it is testable on its own.
+
+**Built**
+- `gateway/providers.py`: `complete()` calls LiteLLM and returns a `ProviderResult` (content, tokens in/out, cost). Cost comes from LiteLLM's price table and falls back to 0.0 for unknown models. Retries are disabled (`num_retries=0`) because retry and fallback are the gateway's job.
+- `gateway/usage.py`: `log_usage()`, `get_usage()` (totals, per-tier breakdown, recent rows, optional `run_id` filter), `parse_run_id()` (a non-UUID `run_id` is rejected with 400 before any tokens are spent).
+- `gateway/router.py`, `gateway/app.py`: `POST /gateway/v1/chat`, `GET /gateway/v1/usage`, `GET /health`. `AgentError` is mapped to JSON like in the main API.
+- `schemas/gateway.py`: added `UsageRow`, `UsageTotals`, `UsageResponse`.
+- `Makefile`: `make gateway` (starts the gateway on 8001) and `make test-week2`.
+- `scripts/list_models.py`: one-off helper to list the models a Gemini key can use.
+
+## Week 2, Day 2: Gateway controls
+
+**Request flow in `router.chat`**
+1. Validate `run_id`, resolve the tier config (a `TBD` primary model raises `config_error`).
+2. Exact-match cache lookup. A hit returns immediately, logs a row with `cache_hit = true`, 0 tokens and cost 0, and is served even if the run budget is exhausted.
+3. Budget check (only when a `run_id` is given).
+4. For each candidate model (primary, then fallback): take a rate-limit slot, call the provider, log one `gateway_usage` row per attempt (failed attempts carry the error text). The first success is returned with `fallback_used` set when it was not the primary.
+5. If every model was tried and failed: `502 gateway_error`.
+6. If every model is over its local rate limit: wait up to `GATEWAY_RATE_WAIT_S` (default 10 s) if a slot frees up in that time, otherwise `429 rate_limited` with `retry_after_s`.
+7. Successful results are written to the cache when allowed.
+
+**Controls**
+- **Fallback:** any provider exception or timeout on the primary retries on the tier's fallback model. Per-tier `timeout_s` is passed to LiteLLM.
+- **Per-run budget** (`gateway/budget.py`): per run and per tier, in USD (`per_run_budget_usd`) and in tokens (`per_run_max_tokens`, input + output). The token cap exists because some models report cost 0. Spend is read from `app.gateway_usage` via `usage.run_spend()`, so it survives restarts. The check runs before the call, so a run can overshoot by one call. It fails open if the usage table is unreachable. Calls without a `run_id` are not budgeted. Over budget returns `429 budget_exceeded` with the spend in `details`.
+- **Rate limit** (`gateway/ratelimit.py`, small addition to the plan's tree): in-memory sliding 60-second window per model key, limit from the tier's `rpm`. A limited primary is skipped in favour of the fallback.
+- **Exact-match cache** (`gateway/cache.py`): in-memory per gateway process, TTL and LRU. Used only when the tier has `cache: true`, temperature is 0, the request does not set `bypass_cache`, and `GATEWAY_CACHE_ENABLED` is not false. The key hashes tier, primary model, messages, temperature and max_tokens, so changing a tier's model invalidates old entries. `GET /gateway/v1/cache` shows stats, `POST /gateway/v1/cache/clear` empties it (both are for the Week 6 cache ablation).
+
+**Config changes**
+- `GatewayTierConfig` gained optional `per_run_max_tokens` (default 300000), `timeout_s` (default 60) and `rpm` (default none). New `RateLimitedError` (`rate_limited`, 429) in `core/errors.py`. `ChatRequest` gained `bypass_cache`.
+- Current `configs/gateway_routing.yaml` (free-tier Gemini/Gemma ids):
+
+| Tier | Primary | Fallback | Budget USD | timeout s | rpm | cache |
+| --- | --- | --- | --- | --- | --- | --- |
+| fast | gemini-3.5-flash-lite | gemini-3.8-flash | 0.05 | 20 | 15 | true |
+| strong | gemini-3.8-flash | gemini-4-hydrogen | 0.50 | 60 | 10 | true |
+| judge | gemma-4-31b-it | gemini-4-hydrogen | 1.00 | 90 | 10 | false |
+
+The `rpm` values are guesses; tune them to the real free-tier limits.
+
+**Environment variables (all optional):** `GATEWAY_TIMEOUT_S` (default for the adapter when no tier timeout is passed; the router always passes the tier's), `GATEWAY_RATE_WAIT_S`, `GATEWAY_CACHE_ENABLED`, `GATEWAY_CACHE_MAX`, `GATEWAY_CACHE_TTL_S`.
+
+**Tests**
+- `tests/conftest.py`: autouse fixture that clears the cache and limiter before every test (they are module-level singletons).
+- `tests/unit/test_gateway_core.py` (10): chat success and usage logging, provider failure, unconfigured model, invalid `run_id`, invalid tier, usage route, health, adapter mapping and cost fallback.
+- `tests/unit/test_gateway_controls.py` (17): fallback, both-fail, cache hit and four cases where the cache must not be used, cost and token budget, budget skipped without `run_id`, cache served despite exhausted budget, rate limit falling over then rejecting, cache admin endpoints, cache TTL and LRU, cache key sensitivity, sliding-window limiter.
+- `tests/integration/test_gateway_usage_db.py` (2) and `test_gateway_budget_db.py` (2): usage aggregation, the endpoint writing a real row, `run_spend` summing per tier, a budget blocking only the exhausted tier.
+- Totals: `week2` 31 tests (27 unit + 4 integration), `week1` still 80.
+
+**Run**
+```bat
+make fmt
+make lint
+make test-week2
+make test-week1
+make gateway
+curl -X POST http://localhost:8001/gateway/v1/chat -H "Content-Type: application/json" -d "{\"tier\":\"fast\",\"messages\":[{\"role\":\"user\",\"content\":\"Reply with the single word: pong\"}],\"caller\":\"smoke\"}"
+curl http://localhost:8001/gateway/v1/usage
+curl http://localhost:8001/gateway/v1/cache
+```
+The same call twice shows `cache_hit: true` the second time.
+
+**Fixes and findings along the way**
+1. **Budget of 0.00 rejected:** I first set `per_run_budget_usd: 0.00` because the free tier costs nothing, and `get_settings()` failed validation (`Field(gt=0)`, also asserted by a test). Budgets stay positive: LiteLLM prices calls at list rates, so the budget still works as a runaway guard.
+2. **Test bug:** the success-path test read `logged[0]["error"]`, but the router does not pass `error` on success. Changed to `.get("error")`.
+3. **Judge tier 503:** `gemma-4-31b-it` returned `503 UNAVAILABLE` (high demand), with or without a system message, so it was provider capacity and not a system-prompt rejection. The Day 2 fallback absorbs it: the call retries on `gemini-4-hydrogen` and both attempts are logged.
+4. **Day 1 test updated:** a failing primary now also tries the fallback, so the failure test expects two logged attempts instead of one.
+5. **Cache and test isolation:** the cache and limiter are singletons, so identical bodies across tests would have produced cache hits. The autouse fixture in `tests/conftest.py` fixes it.
+
+**Notable behaviour**
+- A reasoning model spends hidden thinking tokens as output: a one-word answer on the `strong` tier reported 99 output tokens and about 4 s latency. Cost and token numbers in later ablations include that.
+- Cost is LiteLLM's list-price estimate, not a bill.
+- Cache, limiter and their counters live in process memory and reset on a gateway restart. Restart the gateway after code or config changes (no auto-reload).
+
+## What's next
+
+- **Week 2, Day 3: Tree index builder.** Convert `data/knowledge/data_dictionary/*.yaml` into `app.tree_nodes` (domain, table, column), with an LLM summary per node through the gateway `fast` tier. Expect roughly 50 nodes, so the builder should tolerate the free-tier rate limit (the gateway waits up to 10 s, then returns 429) and benefits from the cache on reruns.
+- Carried over:
+  - The gateway only has a chat endpoint. Embeddings for Day 5 (vector RAG) need a decision: add an embeddings route to the gateway or call the embedding model separately. `embedding.model` in `configs/settings.yaml` is still `TBD`, and `dim: 768` must match the model's output size.
+  - The vector index is added in Day 5 once the embedding model is chosen.
+  - The LangGraph Postgres checkpointer (Week 3, Day 1) creates its own tables, and `agent_rw` will need grants on them.
+  - The `judge` tier's primary (Gemma) is flaky on the free tier. Revisit before Week 5, ideally with a model from a different family than the generator.

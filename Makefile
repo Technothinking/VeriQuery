@@ -1,4 +1,4 @@
-.PHONY: install up down reset migrate seed test test-unit test-int test-week1 lint fmt psql check
+.PHONY: install up down reset migrate seed test test-unit test-int test-week1 test-week2 gateway lint fmt psql check
 
 install:
 	pip install -e ".[dev,agent,ui]"
@@ -45,3 +45,9 @@ psql:
 
 check:
 	docker compose exec -T db psql -U postgres -d analytics < data/ground_truth/hand_check.sql
+
+test-week2:
+	python -m pytest -q -m week2
+
+gateway:
+	uvicorn analytics_agent.gateway.app:app --port 8001
