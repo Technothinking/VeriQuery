@@ -6,5 +6,8 @@ thresholds:
   approval_cost: 50000
   min_confidence: 0.6
 embedding:
-  model: TBD   # chosen in Week 2
-  dim: 768     # must match the embedding model's output size
+  model: gemini/gemini-embedding-001   # replace with the id from scripts/list_embedding_models.py
+  dim: 768                             # must equal the vector column size (VECTOR(768))
+  rpm: 60                              # requests per minute, tune to your free-tier limit
+  batch_size: 32                       # texts per provider call
+  send_dimensions: true                # set false if the model rejects a `dimensions` argument

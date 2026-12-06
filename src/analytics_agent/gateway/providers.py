@@ -57,3 +57,47 @@ def complete(
     except Exception:  # model missing from LiteLLM's price table
         cost = 0.0
     return ProviderResult(content=content, tokens_in=tokens_in, tokens_out=tokens_out, cost=cost)
+
+
+@dataclass(frozen=True)
+class EmbedResult:
+    vectors: list[list[float]]
+    tokens_in: int
+    cost: float
+
+
+def embed(
+    model: str,
+    texts: list[str],
+    dimensions: int | None = None,
+    timeout_s: float | None = None,
+) -> EmbedResult:
+    import litellm
+
+    litellm.suppress_debug_info = True
+
+    kwargs: dict[str, Any] = {
+        "model": model,
+        "input": texts,
+        "timeout": timeout_s or TIMEOUT_S,
+        "num_retries": 0,  # retries are the caller's job
+    }
+    if dimensions:
+        kwargs["dimensions"] = dimensions
+
+    resp = litellm.embedding(**kwargs)
+
+    items = sorted(
+        resp.data,
+        key=lambda d: (d["index"] if isinstance(d, dict) else getattr(d, "index", 0)) or 0,
+    )
+    vectors = [
+        [float(x) for x in (d["embedding"] if isinstance(d, dict) else d.embedding)] for d in items
+    ]
+    usage = getattr(resp, "usage", None)
+    tokens_in = int(getattr(usage, "prompt_tokens", 0) or 0)
+    try:
+        cost = float(litellm.completion_cost(completion_response=resp) or 0.0)
+    except Exception:  # model missing from LiteLLM's price table
+        cost = 0.0
+    return EmbedResult(vectors=vectors, tokens_in=tokens_in, cost=cost)

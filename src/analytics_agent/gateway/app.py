@@ -12,8 +12,14 @@ from fastapi.responses import JSONResponse
 from analytics_agent import __version__
 from analytics_agent.core.errors import AgentError
 from analytics_agent.core.logging import configure_logging, get_logger
-from analytics_agent.gateway import cache, router, usage
-from analytics_agent.schemas.gateway import ChatRequest, ChatResponse, UsageResponse
+from analytics_agent.gateway import cache, embeddings, router, usage
+from analytics_agent.schemas.gateway import (
+    ChatRequest,
+    ChatResponse,
+    EmbedRequest,
+    EmbedResponse,
+    UsageResponse,
+)
 
 log = get_logger(__name__)
 
@@ -35,6 +41,10 @@ def create_gateway_app() -> FastAPI:
     def chat(req: ChatRequest) -> ChatResponse:
         # Plain `def`: FastAPI runs it in a worker thread (LiteLLM and SQLAlchemy are sync).
         return router.chat(req)
+
+    @app.post("/gateway/v1/embeddings", response_model=EmbedResponse)
+    def embed(req: EmbedRequest) -> EmbedResponse:
+        return embeddings.embed(req)
 
     @app.get("/gateway/v1/usage", response_model=UsageResponse)
     def usage_report(

@@ -79,6 +79,9 @@ class ThresholdsConfig(BaseModel):
 class EmbeddingConfig(BaseModel):
     model: str
     dim: int = Field(gt=0)
+    rpm: int | None = Field(default=None, gt=0)
+    batch_size: int = Field(default=32, gt=0, le=256)
+    send_dimensions: bool = True
 
 
 # ------------------------------------------------------------------ gateway_routing.yaml

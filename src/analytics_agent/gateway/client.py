@@ -19,7 +19,7 @@ from analytics_agent.core.errors import (
     InputRejected,
 )
 from analytics_agent.core.logging import get_logger
-from analytics_agent.schemas.gateway import ChatResponse
+from analytics_agent.schemas.gateway import ChatResponse, EmbedResponse
 
 log = get_logger(__name__)
 
@@ -43,6 +43,7 @@ class GatewayClient:
     ):
         self.base_url = (base_url or get_settings().env.gateway_url).rstrip("/")
         self.url = f"{self.base_url}/gateway/v1/chat"
+        self.embed_url = f"{self.base_url}/gateway/v1/embeddings"
         self.max_retries = max_retries
         self.client = client or httpx.Client(timeout=timeout_s)
 
@@ -102,3 +103,36 @@ class GatewayClient:
                 raise InputRejected(message, details=details)
             time.sleep(min(5 * attempt, 20))  # 502 and anything else: back off, retry
         raise GatewayError(f"gateway call failed after {self.max_retries} attempts: {last_error}")
+
+    def embed(
+        self, texts: list[str], *, caller: str | None = None, run_id: str | None = None
+    ) -> EmbedResponse:
+        last_error = "unknown"
+        for attempt in range(1, self.max_retries + 1):
+            body = {"texts": texts, "caller": caller, "run_id": run_id}
+            body = {k: v for k, v in body.items() if v is not None}
+            try:
+                resp = self.client.post(self.embed_url, json=body)
+            except httpx.HTTPError as exc:
+                last_error = type(exc).__name__
+                log.warning("gateway_client_http_error", error=last_error, attempt=attempt)
+                time.sleep(min(5 * attempt, 20))
+                continue
+
+            if resp.status_code == 200:
+                return EmbedResponse(**resp.json())
+
+            err = _error_of(resp)
+            code = err.get("code")
+            last_error = f"{resp.status_code} {code or ''}".strip()
+            if resp.status_code == 429 and code == "rate_limited":
+                time.sleep(float(err.get("details", {}).get("retry_after_s", 5)) + 0.5)
+                continue
+            message = err.get("message", "")
+            details = err.get("details") or {}
+            if code == "config_error":
+                raise ConfigError(message, details=details)
+            if code == "input_rejected" or resp.status_code == 422:
+                raise InputRejected(message or "invalid embedding request", details=details)
+            time.sleep(min(5 * attempt, 20))
+        raise GatewayError(f"embedding call failed after {self.max_retries} attempts: {last_error}")
