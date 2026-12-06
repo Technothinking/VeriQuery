@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 Tier = Literal["fast", "strong", "judge"]
 
@@ -66,3 +66,25 @@ class UsageResponse(BaseModel):
     totals: UsageTotals
     by_tier: dict[str, UsageTotals] = Field(default_factory=dict)
     recent: list[UsageRow] = Field(default_factory=list)
+
+
+class EmbedRequest(BaseModel):
+    texts: list[str] = Field(min_length=1, max_length=512)
+    run_id: str | None = None
+    caller: str | None = None
+
+    @field_validator("texts")
+    @classmethod
+    def _no_blank_texts(cls, v: list[str]) -> list[str]:
+        if any(not t.strip() for t in v):
+            raise ValueError("texts must not contain blank strings")
+        return v
+
+
+class EmbedResponse(BaseModel):
+    embeddings: list[list[float]]
+    model: str
+    dim: int
+    tokens_in: int = 0
+    cost: float = 0.0
+    latency_ms: int = 0

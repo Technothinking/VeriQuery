@@ -1,4 +1,4 @@
-.PHONY: install up down reset migrate seed test test-unit test-int test-week1 test-week2 gateway lint fmt psql check tree tree-offline tree-show
+.PHONY: install up down reset migrate seed test test-unit test-int test-week1 test-week2 gateway lint fmt psql check tree tree-offline tree-show vector vector-show vector-dry
 
 install:
 	pip install -e ".[dev,agent,ui]"
@@ -60,3 +60,12 @@ tree-offline:
 
 tree-show:
 	python -m analytics_agent.rag.tree_index.builder --show
+
+vector:
+	python -m analytics_agent.rag.vector.ingest
+
+vector-show:
+	python -m analytics_agent.rag.vector.ingest --show
+
+vector-dry:
+	python -m analytics_agent.rag.vector.ingest --dry-run
