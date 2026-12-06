@@ -1,4 +1,4 @@
-# VeriQuery: Implementation Progress (Week 1, Days 1-6; Week 2, Days 1-4)
+# VeriQuery: Implementation Progress (Week 1, Days 1-6; Week 2, Days 1-5)
 
 Trustworthy Analytics Agent: multi-agent RAG text-to-SQL with guardrails, evaluation and an LLM gateway.
 Environment: Windows, Command Prompt, Docker Desktop, Python venv. GNU Make is installed (`winget install ezwinports.make`) and used for all routine commands; the raw commands still work and are listed below.
@@ -17,6 +17,7 @@ Environment: Windows, Command Prompt, Docker Desktop, Python venv. GNU Make is i
 | W2 D2 | Gateway controls (fallback, budget, rate limit, cache) | Done, 31 `week2` tests green |
 | W2 D3 | Tree index builder | Done, 65 nodes stored, 46 `week2` tests green |
 | W2 D4 | Tree navigator + gateway client | Done, 69 `week2` tests green, `week1` still 80 |
+| W2 D5 | Vector RAG (gateway embeddings, chunker, ingest, store) | Done, 95 `week2` tests green, `week1` still 80 |
 
 ## Day 1: Scaffold
 
@@ -484,14 +485,73 @@ Options: `--doc data_dictionary|metrics`, `--keyword` (no LLM), `--content` (pri
 - The gateway cache and rate limiter live in the gateway process memory, so they reset on restart.
 - `builder.py`'s `GatewaySummarizer` still has its own retry logic. It could be switched to `GatewayClient` later, but its tests monkeypatch `builder.time.sleep`, so it was left alone.
 
+## Week 2, Day 5: Vector RAG (done)
+
+**Design decisions**
+- Embeddings go through the gateway, like every other model call. New route `POST /gateway/v1/embeddings` (`gateway/embeddings.py`). Usage rows are logged to `gateway_usage` with tier label `embed`, so cost and latency of embeddings show up in the same report as chat calls. The route has a local rpm limit (`embedding.rpm`), splits large inputs into provider batches (`embedding.batch_size`) and fails with a clear `gateway_error` if the model returns a different dimension than `embedding.dim`.
+- The embedding model is a config value, not code. `configs/settings.yaml` `embedding:` now has `model`, `dim` (768, must equal the `VECTOR(768)` columns), `rpm`, `batch_size` and `send_dimensions`. `scripts/list_embedding_models.py` lists the models the Gemini key can use for embedding. `providers.embed()` calls `litellm.embedding` with `dimensions=768`, so a model with a larger native size is truncated to fit the column.
+- Embeddings are cached on disk (`data/generated/embeddings_cache.json`, key = model + dim + text). Re-ingesting unchanged notes costs 0 embedding calls, and the Day 6 retrieval eval can re-run without spending free-tier quota on query embeddings.
+- Chunking is by `##` heading, one chunk per section (long sections split on blank lines at 1800 chars). The front matter (`title`, `topic`, `tags`, `applies_to`) is copied into every chunk's `metadata`, so retrieval can filter on it. The embedded text is `"<Title> > <Section>\n\n<body>"`, so the heading context is part of the vector. The stored `content` is the body only. Files without front matter (future `past_analyses/`) are handled, with `topic = past_analysis`.
+- Ingest is a scoped replace in one transaction: all chunks whose `source` starts with `analyst_notes/` or `past_analyses/` are deleted and re-inserted. Embeddings are computed first, so a gateway failure never leaves the table empty.
+- Retrieval is cosine search (`<=>`) with metadata filters: `topic`, `kind`, `tags` (any match), `applies_to` (any match), `source_prefix`. `VectorHit.to_dict()` uses the same keys as `TreeHit.to_dict()` (`source`, `doc_id`, `path`, `title`, `kind`, `role`, `summary`, `content`, `trail`) plus `score` and `topic`, so Day 6's router can merge both kinds into `retrieved_context`.
+- Migration `0004` adds the vector indexes that Day 4 postponed: HNSW with `vector_cosine_ops` on `knowledge_chunks.embedding` and `memory_items.embedding`, and a GIN index on `knowledge_chunks.metadata`.
+
+**Built**
+- `gateway/embeddings.py`, `gateway/providers.py` (`embed`, `EmbedResult`), `gateway/app.py` (new route), `gateway/client.py` (`GatewayClient.embed`, waits on 429, no retry on config or validation errors), `schemas/gateway.py` (`EmbedRequest`, `EmbedResponse`, blank texts rejected), `core/config.py` (`EmbeddingConfig` extended).
+- `rag/vector/chunker.py`, `rag/vector/embedder.py` (`CachedEmbedder`), `rag/vector/ingest.py`, `rag/vector/store.py` (`VectorStore.search`, `search_by_vector`, `as_runnable`, `build_query`, CLI).
+- `db/migrations/versions/0004_vector_indexes.py`.
+- Make targets: `make vector`, `make vector-show`, `make vector-dry`.
+- Tests:
+  - `tests/unit/test_vector_chunker.py` (5): section split with metadata, CRLF and missing front matter, long-section split, the 9 real notes, regression for the YAML `null` tag.
+  - `tests/unit/test_embeddings_gateway.py` (7): batching and usage rows, `dimensions` toggle, provider failure, wrong dimension, blank text, unconfigured model, rate limit.
+  - `tests/unit/test_gateway_embed_client.py` (4): success, 429 wait, no retry on validation error, persistent failure.
+  - `tests/unit/test_vector_store.py` (4): query building with and without filters, hit shape, cached embedder (batching, cache hit, reload from disk, model in the cache key).
+  - `tests/integration/test_vector_db.py` (4): ranking, topic, tags and `applies_to` filters, scoped replace. Uses a hashed bag-of-words fake embedder and its own `test_vector/` source prefix, so it never touches the real ingested chunks.
+- Totals: `week2` 95 tests, `week1` still 80.
+
+**Run**
+```bat
+alembic upgrade head
+make fmt
+make lint
+make test-week2
+make test-week1
+python scripts\list_embedding_models.py
+make gateway
+make vector-dry
+make vector
+make vector-show
+python -m analytics_agent.rag.vector.store "My repeat rate came out at 95 percent, is that right?" -k 3
+python -m analytics_agent.rag.vector.store "Revenue doubled in one week of September" -k 3
+python -m analytics_agent.rag.vector.store "Can I get customer phone numbers?" -k 3 --topic access_policy
+python -m analytics_agent.rag.vector.store "repeat rate" -k 3 --tags null
+```
+Options for the search CLI: `-k`, `--topic`, `--tags a,b`, `--applies-to a,b`, `--content`.
+
+**Verified live**
+- All 9 analyst notes are chunked and stored. A second `make vector` run reports 0 embedding calls (all cache hits).
+- The 95% repeat-rate question returns the NULL-averaging note, the "revenue doubled" question returns the duplicate-week note, and the phone-number question with `--topic access_policy` returns the blocked-PII note.
+- `--tags null` returns chunks of the NULL-averaging note.
+
+**Fixes and findings along the way**
+1. **YAML 1.1 again:** the front matter `tags: [null, avg, ...]` parsed the bare `null` as Python `None`, and `str(None)` stored the tag as `"None"`, so a `null` tag filter would never match. It is the same class of bug as the Day 3 `on:` key. `chunker._label()` now maps `None` to `null` and booleans to `true` / `false`, with a regression test. This is a trap for any future note whose tags include `yes`, `no`, `on` or `off`.
+2. The test caught it before ingest, so no bad rows were stored.
+
+**Notable behaviour**
+- Vector hits carry a cosine `score`; tree hits do not. The Day 6 router needs a merge rule that does not compare the two directly (for example, interleave by source and dedupe by `path`).
+- Query embeddings go through `CachedEmbedder`, so repeating a question is free. Changing `embedding.model` or `dim` invalidates the cache automatically (both are part of the key), but the stored chunks must be re-ingested with `make vector`, and the column size must still match.
+- Gateway config changes (`settings.yaml`) need a gateway restart, as before.
+- The `embed` tier has no per-run budget (only a rate limit), because embedding cost is tiny and the calls are bounded by the number of chunks.
+
 ## What's next
 
-- **Week 2, Day 5: Vector RAG.** Ingest `analyst_notes/*.md` (and `past_analyses/` once it has content) into `app.knowledge_chunks`, chunked by heading with the front matter (`title`, `topic`, `tags`, `applies_to`) kept as chunk metadata. Implement retrieval with metadata filters and add the vector index.
-- Decisions needed first:
-  - Choose the embedding model. `embedding.model` in `configs/settings.yaml` is still `TBD`, and `embedding.dim: 768` must match the model's output size.
-  - Decide whether embeddings go through a new gateway route or a separate call. The gateway currently has only a chat endpoint, and the plan says every model call goes through it.
-  - The vector index (HNSW has a 2000-dimension limit) is added once the model is chosen.
+- **Week 2, Day 6: Retrieval router and retrieval eval.**
+  - `rag/router.py`: classify each query as tree, vector or both (definition and schema questions go to the tree, pitfalls and how-to questions to vector, otherwise both), then merge hits with provenance into the `retrieved_context` shape.
+  - `evaluation/metrics/retrieval.py` plus a `retrieval_eval` with 30 questions and gold sources. Use the notes' `topic` and `applies_to` as gold-source hints, and tree paths for definition questions.
+  - Report recall@3 for tree-only, vector-only and the router. Also check that tree retrieval returns the exact metric definition for 10 definition questions. These numbers are the first ablation.
+- **Checkpoint 2** follows Day 6: the gateway logs every call and fails over on a forced error, tree retrieval is exact for 10 definition questions, and recall@3 is reported for all three modes.
 - Carried over:
   - The LangGraph Postgres checkpointer (Week 3, Day 1) creates its own tables, and `agent_rw` will need grants on them.
   - The `judge` tier's primary (Gemma) is flaky on the free tier. Revisit before Week 5, ideally with a model from a different family than the generator.
-  - Day 6's retrieval router merges tree and vector hits with provenance. `TreeHit.to_dict()` is already shaped for that.
+  - Free-tier rpm: the 30-question eval makes about 2 to 6 `fast` calls per tree question. Warm the gateway and embedding caches first, and expect a few minutes.
+  - `past_analyses/` is still empty. The chunker and ingest already handle it once Week 4 memory writes files there.
