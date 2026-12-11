@@ -13,16 +13,26 @@ make seed
 make test
 ```
 ## Status
-- [x] Week 1 Day 1: scaffold
-- [x] Week 1 Day 2: warehouse DDL + generator
-- [x] Week 1 Day 3: planted anomalies + data tests
-- [x] Week 1 Day 4: app schema, `agent_rw` / `agent_ro` roles
-- [x] Week 1 Day 5: knowledge sources (data dictionary, metric definitions, analyst notes)
-- [x] Week 1 Day 6: Pydantic schemas, config loader, structured logging, FastAPI `/health`
-- [x] **Checkpoint 1 passed** (80 `week1` tests green)
-- [x] Week 2 Day 1: gateway core (`make gateway`, port 8001)
-- [x] Week 2 Day 2: gateway controls (fallback, per-run budget, rate limit, exact-match cache)
-- [ ] Week 2 Day 3-6: tree index, navigator, vector RAG, retrieval router
+- [x] Week 1: foundations and data. **Checkpoint 1 passed** (80 `week1` tests)
+- [x] Week 2 Day 1-2: LLM gateway (fallback, per-run budget, rate limit, exact-match cache)
+- [x] Week 2 Day 3-4: vectorless tree index and navigator
+- [x] Week 2 Day 5: vector RAG (gateway embeddings, pgvector HNSW)
+- [x] Week 2 Day 6: retrieval router and retrieval eval. **Checkpoint 2 passed**
+- [ ] Week 3: core agent for simple questions (LangGraph, SQL generator, validator, executor, critic)
+
+## Retrieval results (Week 2)
+
+30 questions (10 definition, 10 schema, 10 pitfall).
+
+| Mode | recall@3 | MRR |
+| --- | --- | --- |
+| Tree only | `0.633` | `0.417` |
+| Vector only | `0.317` | `0.333` |
+| Hybrid (both) | `0.917` | `0.507` |
+| Router | `0.950` | `0.700` |
+
+Exact metric definition retrieved for `<10/10>` definition questions.
+Reproduce: `make gateway`, then `make retrieval-eval`.
 
 ## Run the API
 ```bash

@@ -1,4 +1,4 @@
-.PHONY: install up down reset migrate seed test test-unit test-int test-week1 test-week2 gateway lint fmt psql check tree tree-offline tree-show vector vector-show vector-dry
+.PHONY: install up down reset migrate seed test test-unit test-int test-week1 test-week2 gateway lint fmt psql check tree tree-offline tree-show vector vector-show vector-dry retrieval-eval retrieval-eval-kw
 
 install:
 	pip install -e ".[dev,agent,ui]"
@@ -69,3 +69,9 @@ vector-show:
 
 vector-dry:
 	python -m analytics_agent.rag.vector.ingest --dry-run
+
+retrieval-eval:
+	python -m analytics_agent.evaluation.retrieval_eval --verbose
+
+retrieval-eval-kw:
+	python -m analytics_agent.evaluation.retrieval_eval --keyword --verbose

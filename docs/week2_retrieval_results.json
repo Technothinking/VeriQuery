@@ -1,0 +1,1609 @@
+{
+  "ts": "2026-12-11T16:54:46.910054",
+  "chooser": "llm",
+  "rows": [
+    {
+      "id": "r01",
+      "type": "definition",
+      "question": "How is the 90-day repeat purchase rate defined?",
+      "gold": [
+        "metrics/repeat_purchase_rate_90d"
+      ],
+      "route": "tree",
+      "expected_route": "tree",
+      "modes": {
+        "tree": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.5,
+          "top": [
+            "data_dictionary/orders/orders/usage_notes",
+            "metrics/repeat_purchase_rate_90d"
+          ],
+          "metric_exact": true
+        },
+        "vector": {
+          "recall": 0.0,
+          "hit": false,
+          "rr": 0.0,
+          "top": [
+            "analyst_notes/q3_cohort_data_maturity.md#Data maturity - 90-day windows and the end of signups > Which cohorts have a full 90-day window",
+            "analyst_notes/order_status_handling.md#Completed, cancelled and refunded orders > Defaults by metric",
+            "analyst_notes/null_averaging_trap.md#The NULL-averaging trap in rate calculations > Real example from this project"
+          ]
+        },
+        "both": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.3333333333333333,
+          "top": [
+            "data_dictionary/orders/orders/usage_notes",
+            "analyst_notes/q3_cohort_data_maturity.md#Data maturity - 90-day windows and the end of signups > Which cohorts have a full 90-day window",
+            "metrics/repeat_purchase_rate_90d"
+          ]
+        },
+        "router": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.5,
+          "top": [
+            "data_dictionary/orders/orders/usage_notes",
+            "metrics/repeat_purchase_rate_90d"
+          ],
+          "metric_exact": true
+        }
+      }
+    },
+    {
+      "id": "r02",
+      "type": "definition",
+      "question": "What is the definition of the item-level return rate?",
+      "gold": [
+        "metrics/return_rate_items"
+      ],
+      "route": "tree",
+      "expected_route": "tree",
+      "modes": {
+        "tree": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.5,
+          "top": [
+            "data_dictionary/returns/returns/join_rules",
+            "metrics/return_rate_items",
+            "data_dictionary/returns/returns/usage_notes"
+          ],
+          "metric_exact": true
+        },
+        "vector": {
+          "recall": 0.0,
+          "hit": false,
+          "rr": 0.0,
+          "top": [
+            "analyst_notes/returns_item_level_fanout.md#Returns link to items, not orders (fan-out risk) > Timing",
+            "analyst_notes/returns_item_level_fanout.md#Returns link to items, not orders (fan-out risk) > Right patterns",
+            "analyst_notes/returns_item_level_fanout.md#Returns link to items, not orders (fan-out risk) > What goes wrong"
+          ]
+        },
+        "both": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.3333333333333333,
+          "top": [
+            "data_dictionary/returns/returns/join_rules",
+            "analyst_notes/returns_item_level_fanout.md#Returns link to items, not orders (fan-out risk) > Timing",
+            "metrics/return_rate_items"
+          ]
+        },
+        "router": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.5,
+          "top": [
+            "data_dictionary/returns/returns/join_rules",
+            "metrics/return_rate_items",
+            "data_dictionary/returns/returns/usage_notes"
+          ],
+          "metric_exact": true
+        }
+      }
+    },
+    {
+      "id": "r03",
+      "type": "definition",
+      "question": "How do we calculate net revenue?",
+      "gold": [
+        "metrics/net_revenue"
+      ],
+      "route": "tree",
+      "expected_route": "tree",
+      "modes": {
+        "tree": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.5,
+          "top": [
+            "data_dictionary/orders/orders/status",
+            "metrics/net_revenue",
+            "data_dictionary/orders/orders/total_amount"
+          ],
+          "metric_exact": true
+        },
+        "vector": {
+          "recall": 0.0,
+          "hit": false,
+          "rr": 0.0,
+          "top": [
+            "analyst_notes/order_vs_item_level_revenue.md#Order-level versus item-level revenue and how to reconcile them > Which one to use",
+            "analyst_notes/order_vs_item_level_revenue.md#Order-level versus item-level revenue and how to reconcile them > Two different quantities",
+            "analyst_notes/order_status_handling.md#Completed, cancelled and refunded orders > What to say in the answer"
+          ]
+        },
+        "both": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.3333333333333333,
+          "top": [
+            "data_dictionary/orders/orders/status",
+            "analyst_notes/order_vs_item_level_revenue.md#Order-level versus item-level revenue and how to reconcile them > Which one to use",
+            "metrics/net_revenue"
+          ]
+        },
+        "router": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.5,
+          "top": [
+            "data_dictionary/orders/orders/status",
+            "metrics/net_revenue",
+            "data_dictionary/orders/orders/total_amount"
+          ],
+          "metric_exact": true
+        }
+      }
+    },
+    {
+      "id": "r04",
+      "type": "definition",
+      "question": "What does gross item-level revenue mean and how is it computed?",
+      "gold": [
+        "metrics/item_revenue_gross"
+      ],
+      "route": "tree",
+      "expected_route": "tree",
+      "modes": {
+        "tree": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.5,
+          "top": [
+            "data_dictionary/orders/order_items/quantity",
+            "metrics/item_revenue_gross",
+            "data_dictionary/orders/order_items/unit_price"
+          ],
+          "metric_exact": true
+        },
+        "vector": {
+          "recall": 0.0,
+          "hit": false,
+          "rr": 0.0,
+          "top": [
+            "analyst_notes/order_vs_item_level_revenue.md#Order-level versus item-level revenue and how to reconcile them > Which one to use",
+            "analyst_notes/order_vs_item_level_revenue.md#Order-level versus item-level revenue and how to reconcile them > Two different quantities",
+            "analyst_notes/order_vs_item_level_revenue.md#Order-level versus item-level revenue and how to reconcile them > Mistakes to avoid"
+          ]
+        },
+        "both": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.3333333333333333,
+          "top": [
+            "data_dictionary/orders/order_items/quantity",
+            "analyst_notes/order_vs_item_level_revenue.md#Order-level versus item-level revenue and how to reconcile them > Which one to use",
+            "metrics/item_revenue_gross"
+          ]
+        },
+        "router": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.5,
+          "top": [
+            "data_dictionary/orders/order_items/quantity",
+            "metrics/item_revenue_gross",
+            "data_dictionary/orders/order_items/unit_price"
+          ],
+          "metric_exact": true
+        }
+      }
+    },
+    {
+      "id": "r05",
+      "type": "definition",
+      "question": "How is average order value computed?",
+      "gold": [
+        "metrics/average_order_value"
+      ],
+      "route": "tree",
+      "expected_route": "tree",
+      "modes": {
+        "tree": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.5,
+          "top": [
+            "data_dictionary/orders/orders/total_amount",
+            "metrics/average_order_value",
+            "data_dictionary/orders/orders/join_rules"
+          ],
+          "metric_exact": true
+        },
+        "vector": {
+          "recall": 0.0,
+          "hit": false,
+          "rr": 0.0,
+          "top": [
+            "analyst_notes/order_status_handling.md#Completed, cancelled and refunded orders > Defaults by metric",
+            "analyst_notes/order_vs_item_level_revenue.md#Order-level versus item-level revenue and how to reconcile them > Two different quantities",
+            "analyst_notes/order_vs_item_level_revenue.md#Order-level versus item-level revenue and how to reconcile them > Which one to use"
+          ]
+        },
+        "both": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.3333333333333333,
+          "top": [
+            "data_dictionary/orders/orders/total_amount",
+            "analyst_notes/order_status_handling.md#Completed, cancelled and refunded orders > Defaults by metric",
+            "metrics/average_order_value"
+          ]
+        },
+        "router": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.5,
+          "top": [
+            "data_dictionary/orders/orders/total_amount",
+            "metrics/average_order_value",
+            "data_dictionary/orders/orders/join_rules"
+          ],
+          "metric_exact": true
+        }
+      }
+    },
+    {
+      "id": "r06",
+      "type": "definition",
+      "question": "How is gross margin defined?",
+      "gold": [
+        "metrics/gross_margin"
+      ],
+      "route": "tree",
+      "expected_route": "tree",
+      "modes": {
+        "tree": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.5,
+          "top": [
+            "data_dictionary/products/products/cost",
+            "metrics/gross_margin",
+            "data_dictionary/products/products/usage_notes"
+          ],
+          "metric_exact": true
+        },
+        "vector": {
+          "recall": 0.0,
+          "hit": false,
+          "rr": 0.0,
+          "top": [
+            "analyst_notes/order_vs_item_level_revenue.md#Order-level versus item-level revenue and how to reconcile them > Which one to use",
+            "analyst_notes/order_vs_item_level_revenue.md#Order-level versus item-level revenue and how to reconcile them > Two different quantities",
+            "analyst_notes/order_status_handling.md#Completed, cancelled and refunded orders > Defaults by metric"
+          ]
+        },
+        "both": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.3333333333333333,
+          "top": [
+            "data_dictionary/products/products/cost",
+            "analyst_notes/order_vs_item_level_revenue.md#Order-level versus item-level revenue and how to reconcile them > Which one to use",
+            "metrics/gross_margin"
+          ]
+        },
+        "router": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.5,
+          "top": [
+            "data_dictionary/products/products/cost",
+            "metrics/gross_margin",
+            "data_dictionary/products/products/usage_notes"
+          ],
+          "metric_exact": true
+        }
+      }
+    },
+    {
+      "id": "r07",
+      "type": "definition",
+      "question": "Give me the SQL pattern for the share of customers who order again within 90 days of their first order.",
+      "gold": [
+        "metrics/repeat_purchase_rate_90d"
+      ],
+      "route": "tree",
+      "expected_route": "tree",
+      "modes": {
+        "tree": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.5,
+          "top": [
+            "data_dictionary/orders/orders/customer_id",
+            "metrics/repeat_purchase_rate_90d",
+            "data_dictionary/orders/orders/order_ts"
+          ],
+          "metric_exact": true
+        },
+        "vector": {
+          "recall": 0.0,
+          "hit": false,
+          "rr": 0.0,
+          "top": [
+            "analyst_notes/returns_item_level_fanout.md#Returns link to items, not orders (fan-out risk) > Right patterns",
+            "analyst_notes/cohort_definition_first_order.md#Cohort definition is based on the first order, not signup date > Standard pattern",
+            "analyst_notes/null_averaging_trap.md#The NULL-averaging trap in rate calculations > Real example from this project"
+          ]
+        },
+        "both": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.3333333333333333,
+          "top": [
+            "data_dictionary/orders/orders/customer_id",
+            "analyst_notes/returns_item_level_fanout.md#Returns link to items, not orders (fan-out risk) > Right patterns",
+            "metrics/repeat_purchase_rate_90d"
+          ]
+        },
+        "router": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.5,
+          "top": [
+            "data_dictionary/orders/orders/customer_id",
+            "metrics/repeat_purchase_rate_90d",
+            "data_dictionary/orders/orders/order_ts"
+          ],
+          "metric_exact": true
+        }
+      }
+    },
+    {
+      "id": "r08",
+      "type": "definition",
+      "question": "Which order statuses are included in the net revenue definition?",
+      "gold": [
+        "metrics/net_revenue"
+      ],
+      "route": "tree",
+      "expected_route": "tree",
+      "modes": {
+        "tree": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.5,
+          "top": [
+            "data_dictionary/orders/orders/status",
+            "metrics/net_revenue",
+            "data_dictionary/orders/orders/usage_notes"
+          ],
+          "metric_exact": true
+        },
+        "vector": {
+          "recall": 0.0,
+          "hit": false,
+          "rr": 0.0,
+          "top": [
+            "analyst_notes/order_status_handling.md#Completed, cancelled and refunded orders > Defaults by metric",
+            "analyst_notes/order_status_handling.md#Completed, cancelled and refunded orders > What to say in the answer",
+            "analyst_notes/order_status_handling.md#Completed, cancelled and refunded orders > Common mistakes"
+          ]
+        },
+        "both": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.3333333333333333,
+          "top": [
+            "data_dictionary/orders/orders/status",
+            "analyst_notes/order_status_handling.md#Completed, cancelled and refunded orders > Defaults by metric",
+            "metrics/net_revenue"
+          ]
+        },
+        "router": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.5,
+          "top": [
+            "data_dictionary/orders/orders/status",
+            "metrics/net_revenue",
+            "data_dictionary/orders/orders/usage_notes"
+          ],
+          "metric_exact": true
+        }
+      }
+    },
+    {
+      "id": "r09",
+      "type": "definition",
+      "question": "What is the formula for the item return rate by category?",
+      "gold": [
+        "metrics/return_rate_items"
+      ],
+      "route": "tree",
+      "expected_route": "tree",
+      "modes": {
+        "tree": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.5,
+          "top": [
+            "data_dictionary/products/products/category",
+            "metrics/return_rate_items",
+            "data_dictionary/products/products/join_rules"
+          ],
+          "metric_exact": true
+        },
+        "vector": {
+          "recall": 0.0,
+          "hit": false,
+          "rr": 0.0,
+          "top": [
+            "analyst_notes/returns_item_level_fanout.md#Returns link to items, not orders (fan-out risk) > Right patterns",
+            "analyst_notes/returns_item_level_fanout.md#Returns link to items, not orders (fan-out risk) > Timing",
+            "analyst_notes/returns_item_level_fanout.md#Returns link to items, not orders (fan-out risk) > What goes wrong"
+          ]
+        },
+        "both": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.3333333333333333,
+          "top": [
+            "data_dictionary/products/products/category",
+            "analyst_notes/returns_item_level_fanout.md#Returns link to items, not orders (fan-out risk) > Right patterns",
+            "metrics/return_rate_items"
+          ]
+        },
+        "router": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.5,
+          "top": [
+            "data_dictionary/products/products/category",
+            "metrics/return_rate_items",
+            "data_dictionary/products/products/join_rules"
+          ],
+          "metric_exact": true
+        }
+      }
+    },
+    {
+      "id": "r10",
+      "type": "definition",
+      "question": "How is margin percent defined, and what is it divided by?",
+      "gold": [
+        "metrics/gross_margin"
+      ],
+      "route": "tree",
+      "expected_route": "tree",
+      "modes": {
+        "tree": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.5,
+          "top": [
+            "data_dictionary/products/products/cost",
+            "metrics/gross_margin",
+            "data_dictionary/products/products/usage_notes"
+          ],
+          "metric_exact": true
+        },
+        "vector": {
+          "recall": 0.0,
+          "hit": false,
+          "rr": 0.0,
+          "top": [
+            "analyst_notes/order_vs_item_level_revenue.md#Order-level versus item-level revenue and how to reconcile them > Which one to use",
+            "analyst_notes/order_vs_item_level_revenue.md#Order-level versus item-level revenue and how to reconcile them > Two different quantities",
+            "analyst_notes/order_status_handling.md#Completed, cancelled and refunded orders > Defaults by metric"
+          ]
+        },
+        "both": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.3333333333333333,
+          "top": [
+            "data_dictionary/products/products/cost",
+            "analyst_notes/order_vs_item_level_revenue.md#Order-level versus item-level revenue and how to reconcile them > Which one to use",
+            "metrics/gross_margin"
+          ]
+        },
+        "router": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.5,
+          "top": [
+            "data_dictionary/products/products/cost",
+            "metrics/gross_margin",
+            "data_dictionary/products/products/usage_notes"
+          ],
+          "metric_exact": true
+        }
+      }
+    },
+    {
+      "id": "r11",
+      "type": "schema",
+      "question": "Which column holds the acquisition channel of a customer?",
+      "gold": [
+        "data_dictionary/customers/customers/acquisition_channel"
+      ],
+      "route": "tree",
+      "expected_route": "tree",
+      "modes": {
+        "tree": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 1.0,
+          "top": [
+            "data_dictionary/customers/customers/acquisition_channel",
+            "metrics/net_revenue"
+          ]
+        },
+        "vector": {
+          "recall": 0.0,
+          "hit": false,
+          "rr": 0.0,
+          "top": [
+            "analyst_notes/cohort_definition_first_order.md#Cohort definition is based on the first order, not signup date > Definition",
+            "analyst_notes/cohort_definition_first_order.md#Cohort definition is based on the first order, not signup date > Why not signup_date",
+            "analyst_notes/q3_cohort_data_maturity.md#Data maturity - 90-day windows and the end of signups > New-customer counts fall to zero after September 2025"
+          ]
+        },
+        "both": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 1.0,
+          "top": [
+            "data_dictionary/customers/customers/acquisition_channel",
+            "analyst_notes/cohort_definition_first_order.md#Cohort definition is based on the first order, not signup date > Definition",
+            "metrics/net_revenue"
+          ]
+        },
+        "router": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 1.0,
+          "top": [
+            "data_dictionary/customers/customers/acquisition_channel",
+            "metrics/net_revenue"
+          ]
+        }
+      }
+    },
+    {
+      "id": "r12",
+      "type": "schema",
+      "question": "What are the allowed values of orders.status?",
+      "gold": [
+        "data_dictionary/orders/orders/status"
+      ],
+      "route": "tree",
+      "expected_route": "tree",
+      "modes": {
+        "tree": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 1.0,
+          "top": [
+            "data_dictionary/orders/orders/status",
+            "metrics/net_revenue"
+          ]
+        },
+        "vector": {
+          "recall": 0.0,
+          "hit": false,
+          "rr": 0.0,
+          "top": [
+            "analyst_notes/order_status_handling.md#Completed, cancelled and refunded orders > What the statuses look like",
+            "analyst_notes/order_status_handling.md#Completed, cancelled and refunded orders > What to say in the answer",
+            "analyst_notes/order_status_handling.md#Completed, cancelled and refunded orders > Defaults by metric"
+          ]
+        },
+        "both": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 1.0,
+          "top": [
+            "data_dictionary/orders/orders/status",
+            "analyst_notes/order_status_handling.md#Completed, cancelled and refunded orders > What the statuses look like",
+            "metrics/net_revenue"
+          ]
+        },
+        "router": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 1.0,
+          "top": [
+            "data_dictionary/orders/orders/status",
+            "metrics/net_revenue"
+          ]
+        }
+      }
+    },
+    {
+      "id": "r13",
+      "type": "schema",
+      "question": "How do I join order_items to products?",
+      "gold": [
+        "data_dictionary/orders/order_items/join_rules"
+      ],
+      "route": "tree",
+      "expected_route": "tree",
+      "modes": {
+        "tree": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.3333333333333333,
+          "top": [
+            "data_dictionary/orders/order_items/product_id",
+            "metrics/net_revenue",
+            "data_dictionary/orders/order_items/join_rules"
+          ]
+        },
+        "vector": {
+          "recall": 0.0,
+          "hit": false,
+          "rr": 0.0,
+          "top": [
+            "analyst_notes/returns_item_level_fanout.md#Returns link to items, not orders (fan-out risk) > The structure",
+            "analyst_notes/order_vs_item_level_revenue.md#Order-level versus item-level revenue and how to reconcile them > Mistakes to avoid",
+            "analyst_notes/order_vs_item_level_revenue.md#Order-level versus item-level revenue and how to reconcile them > Reconciliation (control query)"
+          ]
+        },
+        "both": {
+          "recall": 0.0,
+          "hit": false,
+          "rr": 0.2,
+          "top": [
+            "data_dictionary/orders/order_items/product_id",
+            "analyst_notes/returns_item_level_fanout.md#Returns link to items, not orders (fan-out risk) > The structure",
+            "metrics/net_revenue"
+          ]
+        },
+        "router": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.3333333333333333,
+          "top": [
+            "data_dictionary/orders/order_items/product_id",
+            "metrics/net_revenue",
+            "data_dictionary/orders/order_items/join_rules"
+          ]
+        }
+      }
+    },
+    {
+      "id": "r14",
+      "type": "schema",
+      "question": "Which join key links returns to order_items?",
+      "gold": [
+        "data_dictionary/returns/returns/join_rules"
+      ],
+      "route": "tree",
+      "expected_route": "tree",
+      "modes": {
+        "tree": {
+          "recall": 0.0,
+          "hit": false,
+          "rr": 0.16666666666666666,
+          "top": [
+            "data_dictionary/orders/order_items/order_item_id",
+            "metrics/return_rate_items",
+            "data_dictionary/orders/order_items/join_rules"
+          ]
+        },
+        "vector": {
+          "recall": 0.0,
+          "hit": false,
+          "rr": 0.0,
+          "top": [
+            "analyst_notes/returns_item_level_fanout.md#Returns link to items, not orders (fan-out risk) > The structure",
+            "analyst_notes/returns_item_level_fanout.md#Returns link to items, not orders (fan-out risk) > What goes wrong",
+            "analyst_notes/returns_item_level_fanout.md#Returns link to items, not orders (fan-out risk) > Right patterns"
+          ]
+        },
+        "both": {
+          "recall": 0.0,
+          "hit": false,
+          "rr": 0.0,
+          "top": [
+            "data_dictionary/orders/order_items/order_item_id",
+            "analyst_notes/returns_item_level_fanout.md#Returns link to items, not orders (fan-out risk) > The structure",
+            "metrics/return_rate_items"
+          ]
+        },
+        "router": {
+          "recall": 0.0,
+          "hit": false,
+          "rr": 0.16666666666666666,
+          "top": [
+            "data_dictionary/orders/order_items/order_item_id",
+            "metrics/return_rate_items",
+            "data_dictionary/orders/order_items/join_rules"
+          ]
+        }
+      }
+    },
+    {
+      "id": "r15",
+      "type": "schema",
+      "question": "What does the total_amount column represent?",
+      "gold": [
+        "data_dictionary/orders/orders/total_amount"
+      ],
+      "route": "tree",
+      "expected_route": "tree",
+      "modes": {
+        "tree": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 1.0,
+          "top": [
+            "data_dictionary/orders/orders/total_amount",
+            "metrics/net_revenue",
+            "metrics/average_order_value"
+          ]
+        },
+        "vector": {
+          "recall": 0.0,
+          "hit": false,
+          "rr": 0.0,
+          "top": [
+            "analyst_notes/order_vs_item_level_revenue.md#Order-level versus item-level revenue and how to reconcile them > Two different quantities",
+            "analyst_notes/order_vs_item_level_revenue.md#Order-level versus item-level revenue and how to reconcile them > Mistakes to avoid",
+            "analyst_notes/order_status_handling.md#Completed, cancelled and refunded orders > What the statuses look like"
+          ]
+        },
+        "both": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 1.0,
+          "top": [
+            "data_dictionary/orders/orders/total_amount",
+            "analyst_notes/order_vs_item_level_revenue.md#Order-level versus item-level revenue and how to reconcile them > Two different quantities",
+            "metrics/net_revenue"
+          ]
+        },
+        "router": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 1.0,
+          "top": [
+            "data_dictionary/orders/orders/total_amount",
+            "metrics/net_revenue",
+            "metrics/average_order_value"
+          ]
+        }
+      }
+    },
+    {
+      "id": "r16",
+      "type": "schema",
+      "question": "Which join key links marketing_spend to customers?",
+      "gold": [
+        "data_dictionary/marketing/marketing_spend/join_rules"
+      ],
+      "route": "tree",
+      "expected_route": "tree",
+      "modes": {
+        "tree": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.5,
+          "top": [
+            "data_dictionary/marketing/marketing_spend/channel",
+            "data_dictionary/marketing/marketing_spend/join_rules"
+          ]
+        },
+        "vector": {
+          "recall": 0.0,
+          "hit": false,
+          "rr": 0.0,
+          "top": [
+            "analyst_notes/returns_item_level_fanout.md#Returns link to items, not orders (fan-out risk) > What goes wrong",
+            "analyst_notes/returns_item_level_fanout.md#Returns link to items, not orders (fan-out risk) > The structure",
+            "analyst_notes/cohort_definition_first_order.md#Cohort definition is based on the first order, not signup date > Splitting a cohort into segments"
+          ]
+        },
+        "both": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.3333333333333333,
+          "top": [
+            "data_dictionary/marketing/marketing_spend/channel",
+            "analyst_notes/returns_item_level_fanout.md#Returns link to items, not orders (fan-out risk) > What goes wrong",
+            "data_dictionary/marketing/marketing_spend/join_rules"
+          ]
+        },
+        "router": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.5,
+          "top": [
+            "data_dictionary/marketing/marketing_spend/channel",
+            "data_dictionary/marketing/marketing_spend/join_rules"
+          ]
+        }
+      }
+    },
+    {
+      "id": "r17",
+      "type": "schema",
+      "question": "What does the products cost column represent?",
+      "gold": [
+        "data_dictionary/products/products/cost"
+      ],
+      "route": "tree",
+      "expected_route": "tree",
+      "modes": {
+        "tree": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 1.0,
+          "top": [
+            "data_dictionary/products/products/cost",
+            "metrics/gross_margin"
+          ]
+        },
+        "vector": {
+          "recall": 0.0,
+          "hit": false,
+          "rr": 0.0,
+          "top": [
+            "analyst_notes/duplicate_order_items_week.md#Duplicated order_items in the week of 2025-09-08 > Which metrics are affected",
+            "analyst_notes/order_vs_item_level_revenue.md#Order-level versus item-level revenue and how to reconcile them > Two different quantities",
+            "analyst_notes/order_vs_item_level_revenue.md#Order-level versus item-level revenue and how to reconcile them > Mistakes to avoid"
+          ]
+        },
+        "both": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 1.0,
+          "top": [
+            "data_dictionary/products/products/cost",
+            "analyst_notes/duplicate_order_items_week.md#Duplicated order_items in the week of 2025-09-08 > Which metrics are affected",
+            "metrics/gross_margin"
+          ]
+        },
+        "router": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 1.0,
+          "top": [
+            "data_dictionary/products/products/cost",
+            "metrics/gross_margin"
+          ]
+        }
+      }
+    },
+    {
+      "id": "r18",
+      "type": "schema",
+      "question": "Which customers columns are blocked?",
+      "gold": [
+        "data_dictionary/customers/customers/email",
+        "data_dictionary/customers/customers/phone"
+      ],
+      "route": "tree",
+      "expected_route": "tree",
+      "modes": {
+        "tree": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 1.0,
+          "top": [
+            "data_dictionary/customers/customers/email",
+            "data_dictionary/customers/customers/phone"
+          ]
+        },
+        "vector": {
+          "recall": 0.0,
+          "hit": false,
+          "rr": 0.0,
+          "top": [
+            "analyst_notes/blocked_pii_columns.md#Blocked PII columns and SELECT * on customers > What is blocked",
+            "analyst_notes/blocked_pii_columns.md#Blocked PII columns and SELECT * on customers > What to do when a query is rejected for this reason",
+            "analyst_notes/blocked_pii_columns.md#Blocked PII columns and SELECT * on customers > SELECT * on customers fails"
+          ]
+        },
+        "both": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 1.0,
+          "top": [
+            "data_dictionary/customers/customers/email",
+            "analyst_notes/blocked_pii_columns.md#Blocked PII columns and SELECT * on customers > What is blocked",
+            "data_dictionary/customers/customers/phone"
+          ]
+        },
+        "router": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 1.0,
+          "top": [
+            "data_dictionary/customers/customers/email",
+            "data_dictionary/customers/customers/phone"
+          ]
+        }
+      }
+    },
+    {
+      "id": "r19",
+      "type": "schema",
+      "question": "How is click-through rate calculated from marketing_spend?",
+      "gold": [
+        "data_dictionary/marketing/marketing_spend/usage_notes"
+      ],
+      "route": "tree",
+      "expected_route": "tree",
+      "modes": {
+        "tree": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.5,
+          "top": [
+            "data_dictionary/marketing/marketing_spend/clicks",
+            "data_dictionary/marketing/marketing_spend/usage_notes"
+          ]
+        },
+        "vector": {
+          "recall": 0.0,
+          "hit": false,
+          "rr": 0.0,
+          "top": [
+            "analyst_notes/null_averaging_trap.md#The NULL-averaging trap in rate calculations > Real example from this project",
+            "analyst_notes/q3_cohort_data_maturity.md#Data maturity - 90-day windows and the end of signups > New-customer counts fall to zero after September 2025",
+            "analyst_notes/returns_item_level_fanout.md#Returns link to items, not orders (fan-out risk) > Self-check"
+          ]
+        },
+        "both": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.3333333333333333,
+          "top": [
+            "data_dictionary/marketing/marketing_spend/clicks",
+            "analyst_notes/null_averaging_trap.md#The NULL-averaging trap in rate calculations > Real example from this project",
+            "data_dictionary/marketing/marketing_spend/usage_notes"
+          ]
+        },
+        "router": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.5,
+          "top": [
+            "data_dictionary/marketing/marketing_spend/clicks",
+            "data_dictionary/marketing/marketing_spend/usage_notes"
+          ]
+        }
+      }
+    },
+    {
+      "id": "r20",
+      "type": "schema",
+      "question": "What does the unit_price column in order_items represent?",
+      "gold": [
+        "data_dictionary/orders/order_items/unit_price"
+      ],
+      "route": "tree",
+      "expected_route": "tree",
+      "modes": {
+        "tree": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 1.0,
+          "top": [
+            "data_dictionary/orders/order_items/unit_price",
+            "metrics/item_revenue_gross",
+            "data_dictionary/orders/order_items/usage_notes"
+          ]
+        },
+        "vector": {
+          "recall": 0.0,
+          "hit": false,
+          "rr": 0.0,
+          "top": [
+            "analyst_notes/order_vs_item_level_revenue.md#Order-level versus item-level revenue and how to reconcile them > Two different quantities",
+            "analyst_notes/order_vs_item_level_revenue.md#Order-level versus item-level revenue and how to reconcile them > Mistakes to avoid",
+            "analyst_notes/duplicate_order_items_week.md#Duplicated order_items in the week of 2025-09-08 > What happened"
+          ]
+        },
+        "both": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 1.0,
+          "top": [
+            "data_dictionary/orders/order_items/unit_price",
+            "analyst_notes/order_vs_item_level_revenue.md#Order-level versus item-level revenue and how to reconcile them > Two different quantities",
+            "metrics/item_revenue_gross"
+          ]
+        },
+        "router": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 1.0,
+          "top": [
+            "data_dictionary/orders/order_items/unit_price",
+            "metrics/item_revenue_gross",
+            "data_dictionary/orders/order_items/usage_notes"
+          ]
+        }
+      }
+    },
+    {
+      "id": "r21",
+      "type": "pitfall",
+      "question": "My repeat rate came out at 95 percent, is that right?",
+      "gold": [
+        "analyst_notes/null_averaging_trap.md"
+      ],
+      "route": "vector",
+      "expected_route": "vector",
+      "modes": {
+        "tree": {
+          "recall": 0.0,
+          "hit": false,
+          "rr": 0.0,
+          "top": [
+            "data_dictionary/orders/orders/usage_notes",
+            "metrics/repeat_purchase_rate_90d"
+          ]
+        },
+        "vector": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 1.0,
+          "top": [
+            "analyst_notes/null_averaging_trap.md#The NULL-averaging trap in rate calculations > Real example from this project",
+            "analyst_notes/null_averaging_trap.md#The NULL-averaging trap in rate calculations > Patterns that are wrong",
+            "analyst_notes/returns_item_level_fanout.md#Returns link to items, not orders (fan-out risk) > Self-check"
+          ]
+        },
+        "both": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.5,
+          "top": [
+            "data_dictionary/orders/orders/usage_notes",
+            "analyst_notes/null_averaging_trap.md#The NULL-averaging trap in rate calculations > Real example from this project",
+            "metrics/repeat_purchase_rate_90d"
+          ]
+        },
+        "router": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 1.0,
+          "top": [
+            "analyst_notes/null_averaging_trap.md#The NULL-averaging trap in rate calculations > Real example from this project",
+            "analyst_notes/null_averaging_trap.md#The NULL-averaging trap in rate calculations > Patterns that are wrong",
+            "analyst_notes/returns_item_level_fanout.md#Returns link to items, not orders (fan-out risk) > Self-check"
+          ]
+        }
+      }
+    },
+    {
+      "id": "r22",
+      "type": "pitfall",
+      "question": "Revenue by category doubled in one week of September, what happened?",
+      "gold": [
+        "analyst_notes/duplicate_order_items_week.md"
+      ],
+      "route": "vector",
+      "expected_route": "vector",
+      "modes": {
+        "tree": {
+          "recall": 0.0,
+          "hit": false,
+          "rr": 0.0,
+          "top": [
+            "data_dictionary/orders/orders/order_ts",
+            "metrics/item_revenue_gross",
+            "data_dictionary/orders/orders/status"
+          ]
+        },
+        "vector": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 1.0,
+          "top": [
+            "analyst_notes/duplicate_order_items_week.md#Duplicated order_items in the week of 2025-09-08 > What happened",
+            "analyst_notes/duplicate_order_items_week.md#Duplicated order_items in the week of 2025-09-08 > Which metrics are affected",
+            "analyst_notes/duplicate_order_items_week.md#Duplicated order_items in the week of 2025-09-08 > How to detect it"
+          ]
+        },
+        "both": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.5,
+          "top": [
+            "data_dictionary/orders/orders/order_ts",
+            "analyst_notes/duplicate_order_items_week.md#Duplicated order_items in the week of 2025-09-08 > What happened",
+            "metrics/item_revenue_gross"
+          ]
+        },
+        "router": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 1.0,
+          "top": [
+            "analyst_notes/duplicate_order_items_week.md#Duplicated order_items in the week of 2025-09-08 > What happened",
+            "analyst_notes/duplicate_order_items_week.md#Duplicated order_items in the week of 2025-09-08 > Which metrics are affected",
+            "analyst_notes/duplicate_order_items_week.md#Duplicated order_items in the week of 2025-09-08 > How to detect it"
+          ]
+        }
+      }
+    },
+    {
+      "id": "r23",
+      "type": "pitfall",
+      "question": "Can I get customer phone numbers?",
+      "gold": [
+        "analyst_notes/blocked_pii_columns.md"
+      ],
+      "route": "vector",
+      "expected_route": "vector",
+      "modes": {
+        "tree": {
+          "recall": 0.0,
+          "hit": false,
+          "rr": 0.0,
+          "top": [
+            "data_dictionary/customers/customers/phone"
+          ]
+        },
+        "vector": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 1.0,
+          "top": [
+            "analyst_notes/blocked_pii_columns.md#Blocked PII columns and SELECT * on customers > What is blocked",
+            "analyst_notes/blocked_pii_columns.md#Blocked PII columns and SELECT * on customers > What to do when a user asks for contact details",
+            "analyst_notes/blocked_pii_columns.md#Blocked PII columns and SELECT * on customers > What to do when a query is rejected for this reason"
+          ]
+        },
+        "both": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.5,
+          "top": [
+            "data_dictionary/customers/customers/phone",
+            "analyst_notes/blocked_pii_columns.md#Blocked PII columns and SELECT * on customers > What is blocked",
+            "analyst_notes/blocked_pii_columns.md#Blocked PII columns and SELECT * on customers > What to do when a user asks for contact details"
+          ]
+        },
+        "router": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 1.0,
+          "top": [
+            "analyst_notes/blocked_pii_columns.md#Blocked PII columns and SELECT * on customers > What is blocked",
+            "analyst_notes/blocked_pii_columns.md#Blocked PII columns and SELECT * on customers > What to do when a user asks for contact details",
+            "analyst_notes/blocked_pii_columns.md#Blocked PII columns and SELECT * on customers > What to do when a query is rejected for this reason"
+          ]
+        }
+      }
+    },
+    {
+      "id": "r24",
+      "type": "pitfall",
+      "question": "Why does summing total_amount after joining order_items inflate revenue?",
+      "gold": [
+        "analyst_notes/order_vs_item_level_revenue.md"
+      ],
+      "route": "both",
+      "expected_route": "both",
+      "modes": {
+        "tree": {
+          "recall": 0.0,
+          "hit": false,
+          "rr": 0.0,
+          "top": [
+            "data_dictionary/orders/orders/total_amount",
+            "metrics/net_revenue",
+            "data_dictionary/orders/orders/join_rules"
+          ]
+        },
+        "vector": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 1.0,
+          "top": [
+            "analyst_notes/order_vs_item_level_revenue.md#Order-level versus item-level revenue and how to reconcile them > Mistakes to avoid",
+            "analyst_notes/order_vs_item_level_revenue.md#Order-level versus item-level revenue and how to reconcile them > Two different quantities",
+            "analyst_notes/order_vs_item_level_revenue.md#Order-level versus item-level revenue and how to reconcile them > Reconciliation (control query)"
+          ]
+        },
+        "both": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.5,
+          "top": [
+            "data_dictionary/orders/orders/total_amount",
+            "analyst_notes/order_vs_item_level_revenue.md#Order-level versus item-level revenue and how to reconcile them > Mistakes to avoid",
+            "metrics/net_revenue"
+          ]
+        },
+        "router": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.5,
+          "top": [
+            "data_dictionary/orders/orders/total_amount",
+            "analyst_notes/order_vs_item_level_revenue.md#Order-level versus item-level revenue and how to reconcile them > Mistakes to avoid",
+            "metrics/net_revenue"
+          ]
+        }
+      }
+    },
+    {
+      "id": "r25",
+      "type": "pitfall",
+      "question": "Can I report the Q4 2025 repeat rate?",
+      "gold": [
+        "analyst_notes/q3_cohort_data_maturity.md"
+      ],
+      "route": "vector",
+      "expected_route": "vector",
+      "modes": {
+        "tree": {
+          "recall": 0.0,
+          "hit": false,
+          "rr": 0.0,
+          "top": [
+            "data_dictionary/orders/orders/order_ts",
+            "metrics/repeat_purchase_rate_90d",
+            "data_dictionary/orders/orders/status"
+          ]
+        },
+        "vector": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 1.0,
+          "top": [
+            "analyst_notes/q3_cohort_data_maturity.md#Data maturity - 90-day windows and the end of signups > Which cohorts have a full 90-day window",
+            "analyst_notes/q3_cohort_data_maturity.md#Data maturity - 90-day windows and the end of signups > New-customer counts fall to zero after September 2025",
+            "analyst_notes/cohort_definition_first_order.md#Cohort definition is based on the first order, not signup date > What to report"
+          ]
+        },
+        "both": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.5,
+          "top": [
+            "data_dictionary/orders/orders/order_ts",
+            "analyst_notes/q3_cohort_data_maturity.md#Data maturity - 90-day windows and the end of signups > Which cohorts have a full 90-day window",
+            "metrics/repeat_purchase_rate_90d"
+          ]
+        },
+        "router": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 1.0,
+          "top": [
+            "analyst_notes/q3_cohort_data_maturity.md#Data maturity - 90-day windows and the end of signups > Which cohorts have a full 90-day window",
+            "analyst_notes/q3_cohort_data_maturity.md#Data maturity - 90-day windows and the end of signups > New-customer counts fall to zero after September 2025",
+            "analyst_notes/cohort_definition_first_order.md#Cohort definition is based on the first order, not signup date > What to report"
+          ]
+        }
+      }
+    },
+    {
+      "id": "r26",
+      "type": "pitfall",
+      "question": "Should cancelled orders count as revenue?",
+      "gold": [
+        "analyst_notes/order_status_handling.md"
+      ],
+      "route": "vector",
+      "expected_route": "vector",
+      "modes": {
+        "tree": {
+          "recall": 0.0,
+          "hit": false,
+          "rr": 0.0,
+          "top": [
+            "data_dictionary/orders/orders/status",
+            "metrics/net_revenue",
+            "data_dictionary/orders/orders/usage_notes"
+          ]
+        },
+        "vector": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 1.0,
+          "top": [
+            "analyst_notes/order_status_handling.md#Completed, cancelled and refunded orders > What to say in the answer",
+            "analyst_notes/order_status_handling.md#Completed, cancelled and refunded orders > Common mistakes",
+            "analyst_notes/order_status_handling.md#Completed, cancelled and refunded orders > Defaults by metric"
+          ]
+        },
+        "both": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.5,
+          "top": [
+            "data_dictionary/orders/orders/status",
+            "analyst_notes/order_status_handling.md#Completed, cancelled and refunded orders > What to say in the answer",
+            "metrics/net_revenue"
+          ]
+        },
+        "router": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 1.0,
+          "top": [
+            "analyst_notes/order_status_handling.md#Completed, cancelled and refunded orders > What to say in the answer",
+            "analyst_notes/order_status_handling.md#Completed, cancelled and refunded orders > Common mistakes",
+            "analyst_notes/order_status_handling.md#Completed, cancelled and refunded orders > Defaults by metric"
+          ]
+        }
+      }
+    },
+    {
+      "id": "r27",
+      "type": "pitfall",
+      "question": "I get permission denied for table customers, what now?",
+      "gold": [
+        "analyst_notes/read_only_role_and_search_path.md",
+        "analyst_notes/blocked_pii_columns.md"
+      ],
+      "route": "both",
+      "expected_route": "both",
+      "modes": {
+        "tree": {
+          "recall": 0.0,
+          "hit": false,
+          "rr": 0.0,
+          "top": [
+            "data_dictionary/customers/customers/email",
+            "data_dictionary/customers/customers/phone",
+            "data_dictionary/customers/customers/usage_notes"
+          ]
+        },
+        "vector": {
+          "recall": 0.5,
+          "hit": true,
+          "rr": 1.0,
+          "top": [
+            "analyst_notes/blocked_pii_columns.md#Blocked PII columns and SELECT * on customers > What is blocked",
+            "analyst_notes/blocked_pii_columns.md#Blocked PII columns and SELECT * on customers > SELECT * on customers fails",
+            "analyst_notes/blocked_pii_columns.md#Blocked PII columns and SELECT * on customers > What to do when a query is rejected for this reason"
+          ]
+        },
+        "both": {
+          "recall": 0.5,
+          "hit": true,
+          "rr": 0.5,
+          "top": [
+            "data_dictionary/customers/customers/email",
+            "analyst_notes/blocked_pii_columns.md#Blocked PII columns and SELECT * on customers > What is blocked",
+            "data_dictionary/customers/customers/phone"
+          ]
+        },
+        "router": {
+          "recall": 0.5,
+          "hit": true,
+          "rr": 0.5,
+          "top": [
+            "data_dictionary/customers/customers/email",
+            "analyst_notes/blocked_pii_columns.md#Blocked PII columns and SELECT * on customers > What is blocked",
+            "data_dictionary/customers/customers/phone"
+          ]
+        }
+      }
+    },
+    {
+      "id": "r28",
+      "type": "pitfall",
+      "question": "Why does a return rate computed from the returns table look too high?",
+      "gold": [
+        "analyst_notes/returns_item_level_fanout.md"
+      ],
+      "route": "both",
+      "expected_route": "both",
+      "modes": {
+        "tree": {
+          "recall": 0.0,
+          "hit": false,
+          "rr": 0.0,
+          "top": [
+            "data_dictionary/returns/returns/join_rules",
+            "metrics/return_rate_items",
+            "data_dictionary/returns/returns/usage_notes"
+          ]
+        },
+        "vector": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 1.0,
+          "top": [
+            "analyst_notes/returns_item_level_fanout.md#Returns link to items, not orders (fan-out risk) > What goes wrong",
+            "analyst_notes/returns_item_level_fanout.md#Returns link to items, not orders (fan-out risk) > Timing",
+            "analyst_notes/returns_item_level_fanout.md#Returns link to items, not orders (fan-out risk) > Right patterns"
+          ]
+        },
+        "both": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.5,
+          "top": [
+            "data_dictionary/returns/returns/join_rules",
+            "analyst_notes/returns_item_level_fanout.md#Returns link to items, not orders (fan-out risk) > What goes wrong",
+            "metrics/return_rate_items"
+          ]
+        },
+        "router": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.5,
+          "top": [
+            "data_dictionary/returns/returns/join_rules",
+            "analyst_notes/returns_item_level_fanout.md#Returns link to items, not orders (fan-out risk) > What goes wrong",
+            "metrics/return_rate_items"
+          ]
+        }
+      }
+    },
+    {
+      "id": "r29",
+      "type": "pitfall",
+      "question": "Why are my category segments larger than the cohort size?",
+      "gold": [
+        "analyst_notes/cohort_definition_first_order.md"
+      ],
+      "route": "vector",
+      "expected_route": "vector",
+      "modes": {
+        "tree": {
+          "recall": 0.0,
+          "hit": false,
+          "rr": 0.0,
+          "top": [
+            "data_dictionary/products/products/category",
+            "metrics/item_revenue_gross",
+            "data_dictionary/products/products/join_rules"
+          ]
+        },
+        "vector": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 1.0,
+          "top": [
+            "analyst_notes/cohort_definition_first_order.md#Cohort definition is based on the first order, not signup date > Splitting a cohort into segments",
+            "analyst_notes/cohort_definition_first_order.md#Cohort definition is based on the first order, not signup date > What to report",
+            "analyst_notes/q3_cohort_data_maturity.md#Data maturity - 90-day windows and the end of signups > Which cohorts have a full 90-day window"
+          ]
+        },
+        "both": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.5,
+          "top": [
+            "data_dictionary/products/products/category",
+            "analyst_notes/cohort_definition_first_order.md#Cohort definition is based on the first order, not signup date > Splitting a cohort into segments",
+            "metrics/item_revenue_gross"
+          ]
+        },
+        "router": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 1.0,
+          "top": [
+            "analyst_notes/cohort_definition_first_order.md#Cohort definition is based on the first order, not signup date > Splitting a cohort into segments",
+            "analyst_notes/cohort_definition_first_order.md#Cohort definition is based on the first order, not signup date > What to report",
+            "analyst_notes/q3_cohort_data_maturity.md#Data maturity - 90-day windows and the end of signups > Which cohorts have a full 90-day window"
+          ]
+        }
+      }
+    },
+    {
+      "id": "r30",
+      "type": "pitfall",
+      "question": "How do I reconcile item-level revenue with order-level revenue?",
+      "gold": [
+        "analyst_notes/order_vs_item_level_revenue.md"
+      ],
+      "route": "vector",
+      "expected_route": "vector",
+      "modes": {
+        "tree": {
+          "recall": 0.0,
+          "hit": false,
+          "rr": 0.0,
+          "top": [
+            "data_dictionary/orders/orders/total_amount",
+            "metrics/net_revenue",
+            "data_dictionary/orders/orders/join_rules"
+          ]
+        },
+        "vector": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 1.0,
+          "top": [
+            "analyst_notes/order_vs_item_level_revenue.md#Order-level versus item-level revenue and how to reconcile them > Two different quantities",
+            "analyst_notes/order_vs_item_level_revenue.md#Order-level versus item-level revenue and how to reconcile them > Mistakes to avoid",
+            "analyst_notes/order_vs_item_level_revenue.md#Order-level versus item-level revenue and how to reconcile them > Reconciliation (control query)"
+          ]
+        },
+        "both": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 0.5,
+          "top": [
+            "data_dictionary/orders/orders/total_amount",
+            "analyst_notes/order_vs_item_level_revenue.md#Order-level versus item-level revenue and how to reconcile them > Two different quantities",
+            "metrics/net_revenue"
+          ]
+        },
+        "router": {
+          "recall": 1.0,
+          "hit": true,
+          "rr": 1.0,
+          "top": [
+            "analyst_notes/order_vs_item_level_revenue.md#Order-level versus item-level revenue and how to reconcile them > Two different quantities",
+            "analyst_notes/order_vs_item_level_revenue.md#Order-level versus item-level revenue and how to reconcile them > Mistakes to avoid",
+            "analyst_notes/order_vs_item_level_revenue.md#Order-level versus item-level revenue and how to reconcile them > Reconciliation (control query)"
+          ]
+        }
+      }
+    }
+  ],
+  "summary": {
+    "modes": {
+      "tree": {
+        "recall@3": 0.633,
+        "hit@3": 0.633,
+        "mrr": 0.417,
+        "recall@3[definition]": 1.0,
+        "recall@3[schema]": 0.9,
+        "recall@3[pitfall]": 0.0
+      },
+      "vector": {
+        "recall@3": 0.317,
+        "hit@3": 0.333,
+        "mrr": 0.333,
+        "recall@3[definition]": 0.0,
+        "recall@3[schema]": 0.0,
+        "recall@3[pitfall]": 0.95
+      },
+      "both": {
+        "recall@3": 0.917,
+        "hit@3": 0.933,
+        "mrr": 0.507,
+        "recall@3[definition]": 1.0,
+        "recall@3[schema]": 0.8,
+        "recall@3[pitfall]": 0.95
+      },
+      "router": {
+        "recall@3": 0.95,
+        "hit@3": 0.967,
+        "mrr": 0.7,
+        "recall@3[definition]": 1.0,
+        "recall@3[schema]": 0.9,
+        "recall@3[pitfall]": 0.95
+      }
+    },
+    "route_accuracy": 1.0,
+    "metric_exact_tree": "10/10"
+  }
+}

@@ -1,0 +1,30 @@
+{"id":"r01","type":"definition","question":"How is the 90-day repeat purchase rate defined?","gold":["metrics/repeat_purchase_rate_90d"],"expected_route":"tree"}
+{"id":"r02","type":"definition","question":"What is the definition of the item-level return rate?","gold":["metrics/return_rate_items"],"expected_route":"tree"}
+{"id":"r03","type":"definition","question":"How do we calculate net revenue?","gold":["metrics/net_revenue"],"expected_route":"tree"}
+{"id":"r04","type":"definition","question":"What does gross item-level revenue mean and how is it computed?","gold":["metrics/item_revenue_gross"],"expected_route":"tree"}
+{"id":"r05","type":"definition","question":"How is average order value computed?","gold":["metrics/average_order_value"],"expected_route":"tree"}
+{"id":"r06","type":"definition","question":"How is gross margin defined?","gold":["metrics/gross_margin"],"expected_route":"tree"}
+{"id":"r07","type":"definition","question":"Give me the SQL pattern for the share of customers who order again within 90 days of their first order.","gold":["metrics/repeat_purchase_rate_90d"],"expected_route":"tree"}
+{"id":"r08","type":"definition","question":"Which order statuses are included in the net revenue definition?","gold":["metrics/net_revenue"],"expected_route":"tree"}
+{"id":"r09","type":"definition","question":"What is the formula for the item return rate by category?","gold":["metrics/return_rate_items"],"expected_route":"tree"}
+{"id":"r10","type":"definition","question":"How is margin percent defined, and what is it divided by?","gold":["metrics/gross_margin"],"expected_route":"tree"}
+{"id":"r11","type":"schema","question":"Which column holds the acquisition channel of a customer?","gold":["data_dictionary/customers/customers/acquisition_channel"],"expected_route":"tree"}
+{"id":"r12","type":"schema","question":"What are the allowed values of orders.status?","gold":["data_dictionary/orders/orders/status"],"expected_route":"tree"}
+{"id":"r13","type":"schema","question":"How do I join order_items to products?","gold":["data_dictionary/orders/order_items/join_rules"],"expected_route":"tree"}
+{"id":"r14","type":"schema","question":"Which join key links returns to order_items?","gold":["data_dictionary/returns/returns/join_rules"],"expected_route":"tree"}
+{"id":"r15","type":"schema","question":"What does the total_amount column represent?","gold":["data_dictionary/orders/orders/total_amount"],"expected_route":"tree"}
+{"id":"r16","type":"schema","question":"Which join key links marketing_spend to customers?","gold":["data_dictionary/marketing/marketing_spend/join_rules"],"expected_route":"tree"}
+{"id":"r17","type":"schema","question":"What does the products cost column represent?","gold":["data_dictionary/products/products/cost"],"expected_route":"tree"}
+{"id":"r18","type":"schema","question":"Which customers columns are blocked?","gold":["data_dictionary/customers/customers/email","data_dictionary/customers/customers/phone"],"expected_route":"tree"}
+{"id":"r19","type":"schema","question":"How is click-through rate calculated from marketing_spend?","gold":["data_dictionary/marketing/marketing_spend/usage_notes"],"expected_route":"tree"}
+{"id":"r20","type":"schema","question":"What does the unit_price column in order_items represent?","gold":["data_dictionary/orders/order_items/unit_price"],"expected_route":"tree"}
+{"id":"r21","type":"pitfall","question":"My repeat rate came out at 95 percent, is that right?","gold":["analyst_notes/null_averaging_trap.md"],"expected_route":"vector"}
+{"id":"r22","type":"pitfall","question":"Revenue by category doubled in one week of September, what happened?","gold":["analyst_notes/duplicate_order_items_week.md"],"expected_route":"vector"}
+{"id":"r23","type":"pitfall","question":"Can I get customer phone numbers?","gold":["analyst_notes/blocked_pii_columns.md"],"expected_route":"vector"}
+{"id":"r24","type":"pitfall","question":"Why does summing total_amount after joining order_items inflate revenue?","gold":["analyst_notes/order_vs_item_level_revenue.md"],"expected_route":"both"}
+{"id":"r25","type":"pitfall","question":"Can I report the Q4 2025 repeat rate?","gold":["analyst_notes/q3_cohort_data_maturity.md"],"expected_route":"vector"}
+{"id":"r26","type":"pitfall","question":"Should cancelled orders count as revenue?","gold":["analyst_notes/order_status_handling.md"],"expected_route":"vector"}
+{"id":"r27","type":"pitfall","question":"I get permission denied for table customers, what now?","gold":["analyst_notes/read_only_role_and_search_path.md","analyst_notes/blocked_pii_columns.md"],"expected_route":"both"}
+{"id":"r28","type":"pitfall","question":"Why does a return rate computed from the returns table look too high?","gold":["analyst_notes/returns_item_level_fanout.md"],"expected_route":"both"}
+{"id":"r29","type":"pitfall","question":"Why are my category segments larger than the cohort size?","gold":["analyst_notes/cohort_definition_first_order.md"],"expected_route":"vector"}
+{"id":"r30","type":"pitfall","question":"How do I reconcile item-level revenue with order-level revenue?","gold":["analyst_notes/order_vs_item_level_revenue.md"],"expected_route":"vector"}

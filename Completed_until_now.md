@@ -1,4 +1,4 @@
-# VeriQuery: Implementation Progress (Week 1, Days 1-6; Week 2, Days 1-5)
+# VeriQuery: Implementation Progress (Week 1, Days 1-6; Week 2, Days 1-6)
 
 Trustworthy Analytics Agent: multi-agent RAG text-to-SQL with guardrails, evaluation and an LLM gateway.
 Environment: Windows, Command Prompt, Docker Desktop, Python venv. GNU Make is installed (`winget install ezwinports.make`) and used for all routine commands; the raw commands still work and are listed below.
@@ -18,6 +18,7 @@ Environment: Windows, Command Prompt, Docker Desktop, Python venv. GNU Make is i
 | W2 D3 | Tree index builder | Done, 65 nodes stored, 46 `week2` tests green |
 | W2 D4 | Tree navigator + gateway client | Done, 69 `week2` tests green, `week1` still 80 |
 | W2 D5 | Vector RAG (gateway embeddings, chunker, ingest, store) | Done, 95 `week2` tests green, `week1` still 80 |
+| W2 D6 | Retrieval router + retrieval eval, Checkpoint 2 | Done, 106 `week2` tests green, `week1` still 80 |
 
 ## Day 1: Scaffold
 
@@ -543,15 +544,99 @@ Options for the search CLI: `-k`, `--topic`, `--tags a,b`, `--applies-to a,b`, `
 - Gateway config changes (`settings.yaml`) need a gateway restart, as before.
 - The `embed` tier has no per-run budget (only a rate limit), because embedding cost is tiny and the calls are bounded by the number of chunks.
 
-## What's next
+## Week 2, Day 6: Retrieval router and retrieval eval (done)
 
-- **Week 2, Day 6: Retrieval router and retrieval eval.**
-  - `rag/router.py`: classify each query as tree, vector or both (definition and schema questions go to the tree, pitfalls and how-to questions to vector, otherwise both), then merge hits with provenance into the `retrieved_context` shape.
-  - `evaluation/metrics/retrieval.py` plus a `retrieval_eval` with 30 questions and gold sources. Use the notes' `topic` and `applies_to` as gold-source hints, and tree paths for definition questions.
-  - Report recall@3 for tree-only, vector-only and the router. Also check that tree retrieval returns the exact metric definition for 10 definition questions. These numbers are the first ablation.
-- **Checkpoint 2** follows Day 6: the gateway logs every call and fails over on a forced error, tree retrieval is exact for 10 definition questions, and recall@3 is reported for all three modes.
+**Design decisions**
+- `rag/router.py` classifies each question as `tree`, `vector` or `both`. The default is a rule classifier (keyword signals: definition and schema words go to the tree, pitfall and how-to words to vector, otherwise both). It is free and deterministic. An optional `LLMClassifier` uses the gateway `fast` tier and falls back to the rules on any error or unparsable answer (`--llm-route`).
+- Merge rule: tree hits have no score and vector hits have a cosine score, so they are never compared. Tree leaves are first alternated across tree docs (`data_dictionary`, `metrics`), then interleaved with vector hits (tree, vector, tree, ...), deduped by `path`, and capped at 6. Tree `context` hits (parent tables) are appended for the tree leaves that were kept, and are never ranked.
+- Gold matching is by path prefix, so `analyst_notes/x.md` matches any chunk of that note and a column path matches itself.
+- The eval gathers tree and vector hits once per question, caches them on disk (`data/generated/retrieval_eval_cache.json`), then derives four modes from the same hits: `tree`, `vector`, `both` (the hybrid) and `router`. This costs the union of both retrievers once, and reruns are free. Because the cache holds raw hits, a change to the merge rule needs no new LLM calls.
+- Metrics: recall@3, hit@3, MRR, route accuracy, and an exact-metric check (the first metric hit must equal the gold metric) for the 10 definition questions.
+
+**Built**
+- `rag/router.py`: `RuleClassifier`, `LLMClassifier`, `merge_hits` (with `_round_robin_by_doc`), `RetrievalRouter` (`gather`, `retrieve`, `from_db`, `as_runnable`), CLI.
+- `evaluation/metrics/retrieval.py`, `evaluation/retrieval_eval.py`, `evaluation/datasets/retrieval_eval.jsonl` (30 questions: 10 definition, 10 schema, 10 pitfall, each with gold sources and an expected route).
+- Make targets: `make retrieval-eval`, `make retrieval-eval-kw`.
+- Tests: `tests/unit/test_retrieval_router.py` (dataset shape, every gold source exists, rule classifier vs expected routes, LLM classifier parsing and fallback, merge behaviour, round-robin across tree docs, router calls only the needed sources, metrics, eval with a fake gatherer).
+- Totals: `week2` 106 tests, `week1` still 80.
+
+**Run**
+```bat
+make fmt
+make lint
+make test-week2
+make gateway
+python -m analytics_agent.rag.router "How is the 90-day repeat purchase rate defined?"
+python -m analytics_agent.rag.router "My repeat rate came out at 95 percent, is that right?"
+make retrieval-eval-kw
+make retrieval-eval
+```
+Options for the router CLI: `--route tree|vector|both`, `--keyword`, `--llm-route`, `--content`. Use `--fresh` on the eval after changing summaries or `PROMPT_VERSION`.
+
+## Checkpoint 2: passed
+
+| Criterion | Result |
+| --- | --- |
+| Gateway logs every call | Met. `app.gateway_usage` has rows for tiers `embed, fast, judge, strong` and callers `checkpoint2, failover_test, failover_test2, smoke, tree_builder, tree_navigator, vector_ingest, vector_search` |
+| Gateway fails over on a forced error | Met. With a nonexistent `fast` primary, the call returned `fallback_used: true` from `gemini/gemini-3.6-flash`, and both attempts were logged (the first with its error). Config restored afterwards |
+| Tree retrieval returns the exact metric definition for 10 definition questions | 10/10 (LLM chooser). Keyword baseline: 4/10 |
+| recall@3 for tree, vector and router | See the table below |
+
+**Retrieval ablation (30 questions, LLM tree chooser)**
+
+| Mode | recall@3 | hit@3 | MRR | definition | schema | pitfall |
+| --- | --- | --- | --- | --- | --- | --- |
+| tree | 0.633 | 0.633 | 0.417 | 1.000 | 0.900 | 0.000 |
+| vector | 0.317 | 0.333 | 0.333 | 0.000 | 0.000 | 0.950 |
+| both (hybrid) | 0.917 | 0.933 | 0.507 | 1.000 | 0.800 | 0.950 |
+| router | 0.950 | 0.967 | 0.700 | 1.000 | 0.900 | 0.950 |
+
+Route accuracy vs expected routes: 1.0 (the rule classifier was checked against these same questions, so this shows consistency, not generalization). Keyword-chooser baseline for the tree: recall@3 0.333. Full results are saved in `docs/week2_retrieval_results.json`.
+
+**Before and after the merge fix** (same cached hits, no new LLM calls)
+
+| Mode | recall@3 before | recall@3 after |
+| --- | --- | --- |
+| tree | 0.467 | 0.633 |
+| vector | 0.317 | 0.317 |
+| both | 0.650 | 0.917 |
+| router | 0.783 | 0.950 |
+
+Exact metric retrieval went from 9/10 to 10/10, and tree definition recall@3 from 0.5 to 1.0.
+
+**Findings**
+- Tree and vector are complementary. Tree wins on definition (1.0) and schema (0.9) but scores 0.0 on pitfall questions. Vector is the mirror image: 0.95 on pitfall, 0.0 on definition and schema.
+- The router (0.950) beats every single mode and the naive hybrid (0.917). The hybrid dips to 0.8 on schema because vector hits take slots from tree leaves, so adding the second source only when needed helps.
+- A ranking bug was found through the eval. The navigator walks `data_dictionary` before `metrics`, so a few column leaves filled ranks 1 to 3 and pushed the correct metric definition out, even though the metric was being found (exact metric was already 9/10). Fixed by alternating tree leaves across docs in `merge_hits`.
+- Remaining misses (both accepted, not tuned further, to avoid overfitting a 30-question set written by hand):
+  - r14 ("Which join key links returns to order_items?"): gold is `returns/returns/join_rules`, but the top 3 were `order_items/order_item_id`, `metrics/return_rate_items` and `order_items/join_rules`. `order_items/join_rules` describes the same `order_item_id` link from the other side, so the needed information is retrieved. This is gold-label strictness rather than a retrieval failure.
+  - r27 ("permission denied for table customers"): two gold notes, one found (`blocked_pii_columns.md`), so recall is 0.5. The top 3 included the two blocked column leaves, and `read_only_role_and_search_path.md` was ranked lower.
+
+## Week 2 summary
+
+| Area | What exists now |
+| --- | --- |
+| Gateway | Chat and embeddings routes, three chat tiers (`fast`, `strong`, `judge`) plus `embed`, fallback, per-run budget (USD and tokens), per-model rate limit, exact-match cache, usage logging to `app.gateway_usage` |
+| Gateway client | `gateway/client.py`: waits on rate limits, retries 502s and empty answers, raises typed errors. Every in-project LLM and embedding call uses it |
+| Tree RAG | 65 nodes in `app.tree_nodes` (data dictionary + metrics), LLM summaries cached on disk, navigator with depth cap, branch limits, LLM-call budget and keyword fallback |
+| Vector RAG | 9 analyst notes chunked by `##` heading into `app.knowledge_chunks`, 768-dim embeddings through the gateway with a disk cache, HNSW index, metadata filters |
+| Router | Rule classifier with optional LLM classifier, merge rule with provenance, `retrieved_context` shape |
+| Eval | 30-question retrieval eval, four modes, first ablation recorded |
+| Tests | `week1` 80, `week2` 106 |
+
+**Bugs found along the way (Week 2)**
+1. PyYAML (YAML 1.1) parses an unquoted `on:` key as boolean `True`. Handled in `_join_condition`.
+2. Front matter `tags: [null, ...]` parsed to `None` and was stored as `"None"`. Fixed in `chunker._label()`.
+3. A zero budget is rejected by config validation, so budgets stay positive and act as a runaway guard.
+4. The `judge` primary (Gemma) returned 503 under load. The fallback absorbed it.
+5. Retrieval ranking: tree hits were returned dictionary-first, so a few column leaves pushed the metric definition below rank 3. Fixed with round-robin across tree docs in `merge_hits`. Router recall@3 rose from 0.783 to 0.950 and exact metric retrieval from 9/10 to 10/10.
+
+## What's next: Week 3, Day 1
+
+- Graph skeleton: `AgentState`, the top-level LangGraph with stubbed nodes, and the Postgres checkpointer. Run a no-op end to end and confirm a row lands in `app.runs` and `app.run_steps`.
 - Carried over:
-  - The LangGraph Postgres checkpointer (Week 3, Day 1) creates its own tables, and `agent_rw` will need grants on them.
-  - The `judge` tier's primary (Gemma) is flaky on the free tier. Revisit before Week 5, ideally with a model from a different family than the generator.
-  - Free-tier rpm: the 30-question eval makes about 2 to 6 `fast` calls per tree question. Warm the gateway and embedding caches first, and expect a few minutes.
-  - `past_analyses/` is still empty. The chunker and ingest already handle it once Week 4 memory writes files there.
+  - The LangGraph Postgres checkpointer creates its own tables, so `agent_rw` needs grants on them.
+  - The `judge` tier primary is flaky on the free tier. Revisit before Week 5, ideally with a model from a different family than the generator.
+  - Tune the `rpm` values in `gateway_routing.yaml` to the real free-tier limits.
+  - The retrieval router will be called from the `retrieve` node. Use `RetrievalRouter.retrieve()` and write its `hits` into `retrieved_context`.
+  - `past_analyses/` is still empty. Week 4 memory fills it.
