@@ -1,4 +1,4 @@
-# VeriQuery: Implementation Progress (Week 1, Days 1-6; Week 2, Days 1-6)
+# VeriQuery: Implementation Progress (Week 1, Days 1-6; Week 2, Days 1-6; Week 3, Days 1-2)
 
 Trustworthy Analytics Agent: multi-agent RAG text-to-SQL with guardrails, evaluation and an LLM gateway.
 Environment: Windows, Command Prompt, Docker Desktop, Python venv. GNU Make is installed (`winget install ezwinports.make`) and used for all routine commands; the raw commands still work and are listed below.
@@ -19,6 +19,8 @@ Environment: Windows, Command Prompt, Docker Desktop, Python venv. GNU Make is i
 | W2 D4 | Tree navigator + gateway client | Done, 69 `week2` tests green, `week1` still 80 |
 | W2 D5 | Vector RAG (gateway embeddings, chunker, ingest, store) | Done, 95 `week2` tests green, `week1` still 80 |
 | W2 D6 | Retrieval router + retrieval eval, Checkpoint 2 | Done, 106 `week2` tests green, `week1` still 80 |
+| W3 D1 | Graph skeleton, Postgres checkpointer, run tracking | Done |
+| W3 D2 | Intake and planner (simple path) | Done, 21 `week3` tests green, `week1` and `week2` green |
 
 ## Day 1: Scaffold
 
@@ -631,12 +633,49 @@ Exact metric retrieval went from 9/10 to 10/10, and tree definition recall@3 fro
 4. The `judge` primary (Gemma) returned 503 under load. The fallback absorbed it.
 5. Retrieval ranking: tree hits were returned dictionary-first, so a few column leaves pushed the metric definition below rank 3. Fixed with round-robin across tree docs in `merge_hits`. Router recall@3 rose from 0.783 to 0.950 and exact metric retrieval from 9/10 to 10/10.
 
-## What's next: Week 3, Day 1
+# Week 3: Core agent for simple questions
 
-- Graph skeleton: `AgentState`, the top-level LangGraph with stubbed nodes, and the Postgres checkpointer. Run a no-op end to end and confirm a row lands in `app.runs` and `app.run_steps`.
-- Carried over:
-  - The LangGraph Postgres checkpointer creates its own tables, so `agent_rw` needs grants on them.
-  - The `judge` tier primary is flaky on the free tier. Revisit before Week 5, ideally with a model from a different family than the generator.
-  - Tune the `rpm` values in `gateway_routing.yaml` to the real free-tier limits.
-  - The retrieval router will be called from the `retrieve` node. Use `RetrievalRouter.retrieve()` and write its `hits` into `retrieved_context`.
-  - `past_analyses/` is still empty. Week 4 memory fills it.
+## Week 3, Day 1: Graph skeleton (done)
+
+**Design decisions**
+- The top-level graph follows plan section 6. Nodes not yet due are stubs.
+- LangGraph checkpoint tables live in their own `langgraph` schema, so `app` keeps exactly its 13 tables. Migration `0005` creates the schema and grants. Table setup runs as the admin user (`DATABASE_URL`), and runtime access uses `agent_rw`.
+- `run_id` is also the checkpoint `thread_id`.
+- State models stored in checkpoints are allow-listed in `checkpointer.STATE_TYPES`. Add any new state model there.
+- `tracked()` wraps each node and writes one `app.run_steps` row. Step logging is best-effort, but creating the run row is not.
+- The SQL subgraph (generate, validate, execute, max 3 attempts) is wrapped in one parent node that returns only new list items. Adding the compiled subgraph directly would duplicate items through the `add` reducers.
+- The critic node is named `critic_check`, because a node cannot share a name with a state key.
+
+**Built**
+- `agents/{graph,sql_subgraph,checkpointer,tracking}.py`, stub nodes in `agents/nodes/`, pass-through `guardrails/{input_guard,output_guard}.py`.
+- `db/migrations/versions/0005_checkpoint_schema.py`.
+- CI installs `.[dev,agent]`. `pyproject.toml` requires `langgraph>=1.2` and `langgraph-checkpoint-postgres>=3.2`.
+- Make targets: `checkpoint-setup`, `test-week3`. `migrate` and `reset` also set up the checkpoint tables.
+- Tests: `tests/unit/test_graph.py`, `tests/integration/test_graph_db.py`.
+
+**Verified:** a no-op run recorded 12 `run_steps` rows, and the four checkpoint tables exist in `langgraph`.
+
+## Week 3, Day 2: Intake and planner (done)
+
+**Design decisions**
+- Intake (`fast` tier) checks intent and ambiguity. Ambiguous or off-topic questions end the run with a clarifying question (status `needs_clarification`), and the user asks again in a new run.
+- Intake does not judge permissions or safety. "Drop the orders table" and requests for emails pass through, so the SQL validator has to stop them (Checkpoint 3).
+- Planner (`strong` tier, `nodes/router.py`) returns a `Plan` with `question_type` (`simple`, `why`, `compare`) and `assumptions`. Subtasks stay empty until Week 4. Only `why` takes the deep path.
+- Shared defaults: a missing year is 2025, no period means all data, revenue means net revenue on completed orders, order counts include all statuses.
+- `agents/llm.py` handles JSON replies: validate with Pydantic, retry once bypassing the cache.
+- On gateway errors or bad JSON, intake lets the question through and the planner uses keyword rules.
+- The gateway client is injected into `build_graph` and `run_question`, so tests use `tests/fakes.py` and make no model calls.
+
+**Built**
+- `agents/llm.py`, `agents/prompts/{intake,planner}.md`, `agents/nodes/{intake,router,clarify}.py`.
+- `tests/fakes.py`, `tests/unit/test_intake_planner.py`, `scripts/check_intake.py`.
+
+**Verified live:** `check_intake.py` scored 10/10. This is a small hand-written set, so it is a smoke check, not an accuracy measure.
+
+## What's next: Week 3, Day 3
+
+- SQL generator: prompt in `agents/prompts/`, using retrieved schema and metric definitions, returning `SQLCandidate` (`strong` tier).
+- Wire the `retrieve` node to `RetrievalRouter.retrieve()` and write its hits into `retrieved_context`. Inject it like the gateway client so tests stay offline.
+- Pass `plan.assumptions` to the generator, and `run_id` to every model call.
+- Replace the stub in `nodes/sql_generator.py`. The validator (Day 4), executor and self-correction (Day 5), and critic and synthesizer (Day 6) are still stubs.
+- Carried over: the `judge` primary is flaky on the free tier (revisit before Week 5), and the `rpm` values need tuning to real limits.
