@@ -1,6 +1,7 @@
-"""Top-level LangGraph workflow (plan section 6). Week 3, Day 1: nodes are stubs.
+"""Top-level LangGraph workflow (plan section 6). Intake and planner call the gateway; the
+remaining nodes are stubs until their day.
 
-Run (database must be up):
+Run (database and gateway must be up):
     python -m analytics_agent.agents.graph "How many orders were placed in Q3 2025?"
 """
 
@@ -14,16 +15,17 @@ from langgraph.graph import END, START, StateGraph
 from analytics_agent.agents.nodes.aggregator import aggregator
 from analytics_agent.agents.nodes.critic import critic
 from analytics_agent.agents.nodes.hitl_gate import hitl_gate
-from analytics_agent.agents.nodes.intake import intake
+from analytics_agent.agents.nodes.intake import make_intake
 from analytics_agent.agents.nodes.persist import make_persist
 from analytics_agent.agents.nodes.retrieve import retrieve
-from analytics_agent.agents.nodes.router import router
+from analytics_agent.agents.nodes.router import make_router
 from analytics_agent.agents.nodes.synthesizer import synthesizer
 from analytics_agent.agents.sql_subgraph import make_sql_node
 from analytics_agent.agents.tracking import DbTracker, NullTracker, Tracker, tracked
 from analytics_agent.core.config import get_settings
 from analytics_agent.core.ids import new_run_id
 from analytics_agent.core.logging import configure_logging
+from analytics_agent.gateway.client import GatewayClient
 from analytics_agent.guardrails.input_guard import input_guard
 from analytics_agent.guardrails.output_guard import output_guard
 from analytics_agent.schemas.state import AgentState
@@ -77,16 +79,22 @@ def deep_planner(state: AgentState) -> dict:
 
 
 # ---------------------------------------------------------------- build
-def build_graph(checkpointer=None, tracker: Tracker | None = None, overrides: dict | None = None):
-    """`overrides` swaps node functions by name (used by tests)."""
+def build_graph(
+    checkpointer=None,
+    tracker: Tracker | None = None,
+    overrides: dict | None = None,
+    client: GatewayClient | None = None,
+):
+    """`overrides` swaps node functions by name; `client` is the gateway (both for tests)."""
+    client = client or GatewayClient()
     tracker = tracker or NullTracker()
     overrides = overrides or {}
     # A node name must differ from every state key, hence "critic_check".
     nodes = {
         "input_guard": input_guard,
-        "intake": intake,
+        "intake": make_intake(client),
         "retrieve": retrieve,
-        "router": router,
+        "router": make_router(client),
         "deep_planner": deep_planner,
         "aggregator": aggregator,
         "critic_check": critic,
@@ -126,12 +134,13 @@ def run_question(
     checkpointer=None,
     tracker: Tracker | None = None,
     overrides: dict | None = None,
+    client: GatewayClient | None = None,
 ) -> AgentState:
     """One question, one run. The run_id is also the checkpoint thread_id."""
     tracker = tracker or DbTracker()
     run_id = new_run_id()
     tracker.create_run(run_id, user_id, question)
-    app = build_graph(checkpointer, tracker, overrides)
+    app = build_graph(checkpointer, tracker, overrides, client)
     try:
         state = app.invoke(
             initial_state(run_id, user_id, question),
@@ -147,6 +156,7 @@ def run_question(
 
 def main() -> None:
     from analytics_agent.agents.checkpointer import open_checkpointer
+    from analytics_agent.rag.tree_index.builder import gateway_up
 
     sys.stdout.reconfigure(errors="replace")
     configure_logging()
@@ -155,13 +165,20 @@ def main() -> None:
     ap.add_argument("--user", default="analyst_1")
     args = ap.parse_args()
 
+    client = GatewayClient()
+    if not gateway_up(client.base_url):
+        sys.exit(f"Gateway not reachable at {client.base_url}. Start it with: make gateway")
+
     with open_checkpointer() as saver:
-        state = run_question(args.question, args.user, checkpointer=saver)
+        state = run_question(args.question, args.user, checkpointer=saver, client=client)
 
     print(f"\nrun_id: {state['run_id']}")
     if state["needs_clarification"]:
         print(f"clarify: {state['clarifying_question']}")
     else:
+        print(f"type: {state['plan'].question_type}")
+        for assumption in state["plan"].assumptions:
+            print(f"assumption: {assumption}")
         print(f"answer: {state['final_answer'].summary}")
 
 
