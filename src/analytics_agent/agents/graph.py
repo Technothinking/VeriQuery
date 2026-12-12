@@ -1,1 +1,169 @@
-"""TODO: see build plan."""
+"""Top-level LangGraph workflow (plan section 6). Week 3, Day 1: nodes are stubs.
+
+Run (database must be up):
+    python -m analytics_agent.agents.graph "How many orders were placed in Q3 2025?"
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+
+from langgraph.graph import END, START, StateGraph
+
+from analytics_agent.agents.nodes.aggregator import aggregator
+from analytics_agent.agents.nodes.critic import critic
+from analytics_agent.agents.nodes.hitl_gate import hitl_gate
+from analytics_agent.agents.nodes.intake import intake
+from analytics_agent.agents.nodes.persist import make_persist
+from analytics_agent.agents.nodes.retrieve import retrieve
+from analytics_agent.agents.nodes.router import router
+from analytics_agent.agents.nodes.synthesizer import synthesizer
+from analytics_agent.agents.sql_subgraph import make_sql_node
+from analytics_agent.agents.tracking import DbTracker, NullTracker, Tracker, tracked
+from analytics_agent.core.config import get_settings
+from analytics_agent.core.ids import new_run_id
+from analytics_agent.core.logging import configure_logging
+from analytics_agent.guardrails.input_guard import input_guard
+from analytics_agent.guardrails.output_guard import output_guard
+from analytics_agent.schemas.state import AgentState
+
+
+def initial_state(run_id: str, user_id: str, question: str) -> AgentState:
+    return AgentState(
+        run_id=run_id,
+        user_id=user_id,
+        question=question,
+        clean_question="",
+        needs_clarification=False,
+        clarifying_question=None,
+        retrieved_context=[],
+        plan=None,
+        sql_candidates=[],
+        validation=None,
+        results=[],
+        critic=None,
+        findings=[],
+        approval_required=False,
+        approval_status="none",
+        guardrail_events=[],
+        retry_count=0,
+        final_answer=None,
+        cost_so_far=0.0,
+    )
+
+
+# ---------------------------------------------------------------- routing
+def after_intake(state: AgentState) -> str:
+    return END if state["needs_clarification"] else "retrieve"
+
+
+def route_by_type(state: AgentState) -> str:
+    plan = state["plan"]
+    return "deep_planner" if plan and plan.question_type == "why" else "sql"
+
+
+def after_critic(state: AgentState) -> str:
+    verdict = state["critic"]
+    # retry_count counts critic failures; the critic node increments it (Day 6).
+    if verdict and not verdict.ok and state["retry_count"] < get_settings().limits.max_sql_attempts:
+        return "sql"
+    return "hitl_gate"
+
+
+def deep_planner(state: AgentState) -> dict:
+    """Stub until Week 4: the planner and parallel sub-agents."""
+    return {}
+
+
+# ---------------------------------------------------------------- build
+def build_graph(checkpointer=None, tracker: Tracker | None = None, overrides: dict | None = None):
+    """`overrides` swaps node functions by name (used by tests)."""
+    tracker = tracker or NullTracker()
+    overrides = overrides or {}
+    # A node name must differ from every state key, hence "critic_check".
+    nodes = {
+        "input_guard": input_guard,
+        "intake": intake,
+        "retrieve": retrieve,
+        "router": router,
+        "deep_planner": deep_planner,
+        "aggregator": aggregator,
+        "critic_check": critic,
+        "hitl_gate": hitl_gate,
+        "synthesizer": synthesizer,
+        "output_guard": output_guard,
+        "persist": make_persist(tracker),
+    }
+    nodes.update({k: v for k, v in overrides.items() if k in nodes})
+
+    graph = StateGraph(AgentState)
+    for name, fn in nodes.items():
+        graph.add_node(name, tracked(name, fn, tracker))
+    graph.add_node("sql", make_sql_node(tracker, overrides))  # its inner steps are tracked
+
+    graph.add_edge(START, "input_guard")
+    graph.add_edge("input_guard", "intake")
+    graph.add_conditional_edges("intake", after_intake, ["retrieve", END])
+    graph.add_edge("retrieve", "router")
+    graph.add_conditional_edges("router", route_by_type, ["sql", "deep_planner"])
+    graph.add_edge("deep_planner", "aggregator")
+    graph.add_edge("aggregator", "critic_check")
+    graph.add_edge("sql", "critic_check")
+    graph.add_conditional_edges("critic_check", after_critic, ["sql", "hitl_gate"])
+    graph.add_edge("hitl_gate", "synthesizer")
+    graph.add_edge("synthesizer", "output_guard")
+    graph.add_edge("output_guard", "persist")
+    graph.add_edge("persist", END)
+    return graph.compile(checkpointer=checkpointer)
+
+
+# ---------------------------------------------------------------- run
+def run_question(
+    question: str,
+    user_id: str,
+    *,
+    checkpointer=None,
+    tracker: Tracker | None = None,
+    overrides: dict | None = None,
+) -> AgentState:
+    """One question, one run. The run_id is also the checkpoint thread_id."""
+    tracker = tracker or DbTracker()
+    run_id = new_run_id()
+    tracker.create_run(run_id, user_id, question)
+    app = build_graph(checkpointer, tracker, overrides)
+    try:
+        state = app.invoke(
+            initial_state(run_id, user_id, question),
+            {"configurable": {"thread_id": run_id}},
+        )
+    except Exception:
+        tracker.finish_run(run_id, status="failed")
+        raise
+    if state["needs_clarification"]:  # this path ends before the persist node
+        tracker.finish_run(run_id, status="needs_clarification")
+    return state
+
+
+def main() -> None:
+    from analytics_agent.agents.checkpointer import open_checkpointer
+
+    sys.stdout.reconfigure(errors="replace")
+    configure_logging()
+    ap = argparse.ArgumentParser(description="Run one question through the agent graph.")
+    ap.add_argument("question")
+    ap.add_argument("--user", default="analyst_1")
+    args = ap.parse_args()
+
+    with open_checkpointer() as saver:
+        state = run_question(args.question, args.user, checkpointer=saver)
+
+    print(f"\nrun_id: {state['run_id']}")
+    if state["needs_clarification"]:
+        print(f"clarify: {state['clarifying_question']}")
+    else:
+        print(f"answer: {state['final_answer'].summary}")
+
+
+if __name__ == "__main__":
+    main()

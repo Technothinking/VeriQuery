@@ -1,4 +1,4 @@
-.PHONY: install up down reset migrate seed test test-unit test-int test-week1 test-week2 gateway lint fmt psql check tree tree-offline tree-show vector vector-show vector-dry retrieval-eval retrieval-eval-kw
+.PHONY: install up down reset migrate seed test test-unit test-int test-week1 test-week2 gateway lint fmt psql check tree tree-offline tree-show vector vector-show vector-dry retrieval-eval retrieval-eval-kw checkpoint-setup test-week3
 
 install:
 	pip install -e ".[dev,agent,ui]"
@@ -11,6 +11,7 @@ down:
 
 migrate:
 	alembic upgrade head
+	python -m analytics_agent.agents.checkpointer
 
 seed:
 	python -m analytics_agent.data_gen.plant_anomalies
@@ -20,6 +21,7 @@ reset:
 	docker compose down -v
 	docker compose up -d --build --wait
 	alembic upgrade head
+	python -m analytics_agent.agents.checkpointer
 	python -m analytics_agent.data_gen.plant_anomalies
 
 test:
@@ -75,3 +77,9 @@ retrieval-eval:
 
 retrieval-eval-kw:
 	python -m analytics_agent.evaluation.retrieval_eval --keyword --verbose
+
+checkpoint-setup:
+	python -m analytics_agent.agents.checkpointer
+
+test-week3:
+	python -m pytest -q -m week3
