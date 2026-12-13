@@ -17,7 +17,7 @@ from analytics_agent.agents.nodes.critic import critic
 from analytics_agent.agents.nodes.hitl_gate import hitl_gate
 from analytics_agent.agents.nodes.intake import make_intake
 from analytics_agent.agents.nodes.persist import make_persist
-from analytics_agent.agents.nodes.retrieve import retrieve
+from analytics_agent.agents.nodes.retrieve import LazyRetriever, make_retrieve
 from analytics_agent.agents.nodes.router import make_router
 from analytics_agent.agents.nodes.synthesizer import synthesizer
 from analytics_agent.agents.sql_subgraph import make_sql_node
@@ -84,16 +84,18 @@ def build_graph(
     tracker: Tracker | None = None,
     overrides: dict | None = None,
     client: GatewayClient | None = None,
+    retriever=None,
 ):
     """`overrides` swaps node functions by name; `client` is the gateway (both for tests)."""
     client = client or GatewayClient()
+    retriever = retriever or LazyRetriever(client)
     tracker = tracker or NullTracker()
     overrides = overrides or {}
     # A node name must differ from every state key, hence "critic_check".
     nodes = {
         "input_guard": input_guard,
         "intake": make_intake(client),
-        "retrieve": retrieve,
+        "retrieve": make_retrieve(retriever),
         "router": make_router(client),
         "deep_planner": deep_planner,
         "aggregator": aggregator,
@@ -108,7 +110,7 @@ def build_graph(
     graph = StateGraph(AgentState)
     for name, fn in nodes.items():
         graph.add_node(name, tracked(name, fn, tracker))
-    graph.add_node("sql", make_sql_node(tracker, overrides))  # its inner steps are tracked
+    graph.add_node("sql", make_sql_node(client, tracker, overrides))  # its inner steps are tracked
 
     graph.add_edge(START, "input_guard")
     graph.add_edge("input_guard", "intake")
@@ -135,12 +137,13 @@ def run_question(
     tracker: Tracker | None = None,
     overrides: dict | None = None,
     client: GatewayClient | None = None,
+    retriever=None,
 ) -> AgentState:
     """One question, one run. The run_id is also the checkpoint thread_id."""
     tracker = tracker or DbTracker()
     run_id = new_run_id()
     tracker.create_run(run_id, user_id, question)
-    app = build_graph(checkpointer, tracker, overrides, client)
+    app = build_graph(checkpointer, tracker, overrides, client, retriever)
     try:
         state = app.invoke(
             initial_state(run_id, user_id, question),
@@ -179,6 +182,8 @@ def main() -> None:
         print(f"type: {state['plan'].question_type}")
         for assumption in state["plan"].assumptions:
             print(f"assumption: {assumption}")
+        for candidate in state["sql_candidates"]:
+            print(f"sql (attempt {candidate.attempt}):\n{candidate.sql}")
         print(f"answer: {state['final_answer'].summary}")
 
 

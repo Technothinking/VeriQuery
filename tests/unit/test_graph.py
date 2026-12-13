@@ -7,7 +7,7 @@ from analytics_agent.agents.tracking import NullTracker
 from analytics_agent.schemas.answer import CriticVerdict
 from analytics_agent.schemas.plan import Plan
 from analytics_agent.schemas.sql import ValidationReport
-from tests.fakes import FakeGateway
+from tests.fakes import FakeGateway, FakeRetriever
 
 pytestmark = pytest.mark.week3
 
@@ -36,6 +36,7 @@ def run(**overrides):
         tracker=tracker,
         overrides=overrides,
         client=FakeGateway(),
+        retriever=FakeRetriever(),
     )
     return state, tracker
 
@@ -97,7 +98,12 @@ def test_failed_node_marks_the_run_failed():
 def test_state_survives_a_checkpoint_round_trip():
     saver = InMemorySaver(serde=make_serializer())
     state = run_question(
-        "q", "analyst_1", checkpointer=saver, tracker=NullTracker(), client=FakeGateway()
+        "q",
+        "analyst_1",
+        checkpointer=saver,
+        tracker=NullTracker(),
+        client=FakeGateway(),
+        retriever=FakeRetriever(),
     )
     stored = saver.get_tuple({"configurable": {"thread_id": state["run_id"]}})
     restored = stored.checkpoint["channel_values"]

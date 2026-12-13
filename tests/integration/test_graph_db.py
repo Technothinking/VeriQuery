@@ -5,7 +5,7 @@ from sqlalchemy import text
 from analytics_agent.agents.checkpointer import open_checkpointer
 from analytics_agent.agents.graph import run_question
 from analytics_agent.db.session import get_rw_engine
-from tests.fakes import FakeGateway
+from tests.fakes import FakeGateway, FakeRetriever
 
 pytestmark = [pytest.mark.week3, pytest.mark.integration]
 load_dotenv()
@@ -14,7 +14,11 @@ load_dotenv()
 def test_noop_run_is_recorded_and_checkpointed():
     with open_checkpointer() as saver:
         state = run_question(
-            "no-op smoke question", "pytest", checkpointer=saver, client=FakeGateway()
+            "no-op smoke question",
+            "pytest",
+            checkpointer=saver,
+            client=FakeGateway(),
+            retriever=FakeRetriever(),
         )
         run_id = state["run_id"]
         config = {"configurable": {"thread_id": run_id}}

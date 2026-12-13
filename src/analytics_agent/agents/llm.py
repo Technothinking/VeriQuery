@@ -48,7 +48,7 @@ def parse_json(text: str, model: type[T]) -> T | None:
     if not match:
         return None
     try:
-        return model.model_validate(json.loads(match.group(0)))
+        return model.model_validate(json.loads(match.group(0), strict=False))
     except (ValueError, ValidationError):
         return None
 

@@ -11,10 +11,11 @@ from __future__ import annotations
 from langgraph.graph import END, START, StateGraph
 
 from analytics_agent.agents.nodes.executor import executor
-from analytics_agent.agents.nodes.sql_generator import sql_generator
+from analytics_agent.agents.nodes.sql_generator import make_sql_generator
 from analytics_agent.agents.nodes.sql_validator import sql_validator
 from analytics_agent.agents.tracking import Tracker, tracked
 from analytics_agent.core.config import get_settings
+from analytics_agent.gateway.client import GatewayClient
 from analytics_agent.schemas.state import AgentState
 
 # List fields with an `add` reducer. The parent must receive only the items added here.
@@ -40,8 +41,12 @@ def after_execute(state: SqlState) -> str:
     return "generate" if failed and _attempts_left(state) else END
 
 
-def build_sql_subgraph(tracker: Tracker, overrides: dict | None = None):
-    nodes = {"generate": sql_generator, "validate": sql_validator, "execute": executor}
+def build_sql_subgraph(client: GatewayClient, tracker: Tracker, overrides: dict | None = None):
+    nodes = {
+        "generate": make_sql_generator(client),
+        "validate": sql_validator,
+        "execute": executor,
+    }
     nodes.update({k: v for k, v in (overrides or {}).items() if k in nodes})
 
     graph = StateGraph(SqlState)
@@ -54,13 +59,13 @@ def build_sql_subgraph(tracker: Tracker, overrides: dict | None = None):
     return graph.compile()
 
 
-def make_sql_node(tracker: Tracker, overrides: dict | None = None):
+def make_sql_node(client: GatewayClient, tracker: Tracker, overrides: dict | None = None):
     """Wrap the subgraph as one parent node.
 
     Adding the compiled subgraph directly would append the parent's existing list items a
     second time through the `add` reducers, so only the new items are returned.
     """
-    subgraph = build_sql_subgraph(tracker, overrides)
+    subgraph = build_sql_subgraph(client, tracker, overrides)
 
     def sql(state: AgentState) -> dict:
         out = subgraph.invoke({**state, "sql_attempt": 0, "validation": None})
