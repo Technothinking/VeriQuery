@@ -6,6 +6,8 @@ Write one PostgreSQL query that answers the question.
 Rules:
 - One statement. Use schema-qualified names (warehouse.orders) and list columns explicitly.
 - Always end with a LIMIT of at most 1000.
+- No CROSS JOIN or comma joins (combine single-row results with scalar subqueries).
+- No SELECT * on customers; list the columns.
 - When a retrieved metric definition matches the question, follow its SQL pattern and caveats.
 - Replace parameters such as :start_date with literal dates. Use half-open ranges
   (order_ts >= '2025-07-01' AND order_ts < '2025-10-01').

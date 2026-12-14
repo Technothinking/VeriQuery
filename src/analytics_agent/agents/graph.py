@@ -184,6 +184,12 @@ def main() -> None:
             print(f"assumption: {assumption}")
         for candidate in state["sql_candidates"]:
             print(f"sql (attempt {candidate.attempt}):\n{candidate.sql}")
+        report = state["validation"]
+        if report:
+            print(
+                f"validation: passed={report.passed} cost={report.estimated_cost} "
+                f"needs_approval={report.needs_approval} violations={report.violations}"
+            )
         print(f"answer: {state['final_answer'].summary}")
 
 

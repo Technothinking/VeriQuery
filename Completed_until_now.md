@@ -1,4 +1,4 @@
-# VeriQuery: Implementation Progress (Week 1, Days 1-6; Week 2, Days 1-6; Week 3, Days 1-3)
+# VeriQuery: Implementation Progress (Week 1, Days 1-6; Week 2, Days 1-6; Week 3, Days 1-4)
 
 Trustworthy Analytics Agent: multi-agent RAG text-to-SQL with guardrails, evaluation and an LLM gateway.
 Environment: Windows, Command Prompt, Docker Desktop, Python venv. GNU Make is installed (`winget install ezwinports.make`) and used for all routine commands; the raw commands still work and are listed below.
@@ -22,6 +22,7 @@ Environment: Windows, Command Prompt, Docker Desktop, Python venv. GNU Make is i
 | W3 D1 | Graph skeleton, Postgres checkpointer, run tracking | Done |
 | W3 D2 | Intake and planner (simple path) | Done, 21 `week3` tests green, `week1` and `week2` green |
 | W3 D3 | Retrieval wiring and SQL generator | Done
+| W3 D4 | SQL validator and EXPLAIN cost | Done
 
 ## Day 1: Scaffold
 
@@ -680,12 +681,14 @@ Exact metric retrieval went from 9/10 to 10/10, and tree definition recall@3 fro
 - `parse_json` uses `strict=False` so multi-line SQL parses.
 - Finding: the planner invented a "completed orders only" assumption for the repeat rate, and the SQL ran without error but answered a different question. Fixed in the planner and generator prompts. Keep this as a Week 5 eval case.
 
-## What's next: Week 3, Day 4 (SQL validator)
+## Week 3, Day 4: SQL validator (done)
 
-- Parse the SQL with `sqlglot` and enforce `configs/guardrails/sql_policy.yaml`: single SELECT only, allowed tables, blocked columns (`customers.email`, `customers.phone`, including via `SELECT *`), mandatory LIMIT, no cross joins.
-- Add `EXPLAIN` cost estimation as `agent_ro`, and set `needs_approval` above `thresholds.approval_cost`.
-- Replace the stub in `nodes/sql_validator.py`, returning a `ValidationReport` with clear violation ids (e.g. `blocked_column:email`).
-- Test dangerous SQL directly against the validator, so blocking does not depend on the model refusing.
-- Still stubs: executor and self-correction (Day 5), critic and synthesizer (Day 6).
-- Note: until Day 5 feeds violations back to the generator, retries send the same prompt and will likely get the same cached SQL.
-- Carried over: the `judge` primary is flaky on the free tier (revisit before Week 5), and the `rpm` values need tuning.
+- `guardrails/sql_guard.py`: sqlglot checks for a single read-only statement, allowed tables, blocked columns (including `SELECT *`, whole-row and column-alias routes), blocked functions, no cross joins, mandatory LIMIT.
+- `nodes/sql_validator.py`: rules first, then `EXPLAIN` as `agent_ro`. Rejected SQL never reaches the database. `needs_approval` is set above `thresholds.approval_cost`.
+- `tests/unit/conftest.py` stubs `EXPLAIN` so unit tests need no database. New tests in `test_sql_guard.py`.
+- Verified live: Q2 repeat rate passed (cost 10847); "drop the orders table" gave `write_statement`; customer emails gave `blocked_column:email`.
+
+## What's next: Week 3, Day 5
+
+- Executor through `agent_ro` with timeout and row cap; record queries in `app.executed_queries`.
+- Feed database errors and validator violations back to the generator, max 3 attempts.
