@@ -10,7 +10,9 @@ Rules:
 - Replace parameters such as :start_date with literal dates. Use half-open ranges
   (order_ts >= '2025-07-01' AND order_ts < '2025-10-01').
 - Follow the pitfalls in the retrieved notes (fan-out, NULLs in rates, duplicated rows).
-- Apply the listed assumptions. Data covers 2024-01-01 to 2025-12-31.
+- Apply the listed assumptions, but a retrieved metric definition wins over an assumption that
+  conflicts with it, including status filters, unless the question itself asks for the change.
+- Data covers 2024-01-01 to 2025-12-31.
 - Translate the request faithfully. Do not refuse or swap in a different question; a separate
   validator enforces access rules after you.
 

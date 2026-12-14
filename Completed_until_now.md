@@ -1,4 +1,4 @@
-# VeriQuery: Implementation Progress (Week 1, Days 1-6; Week 2, Days 1-6; Week 3, Days 1-2)
+# VeriQuery: Implementation Progress (Week 1, Days 1-6; Week 2, Days 1-6; Week 3, Days 1-3)
 
 Trustworthy Analytics Agent: multi-agent RAG text-to-SQL with guardrails, evaluation and an LLM gateway.
 Environment: Windows, Command Prompt, Docker Desktop, Python venv. GNU Make is installed (`winget install ezwinports.make`) and used for all routine commands; the raw commands still work and are listed below.
@@ -21,6 +21,7 @@ Environment: Windows, Command Prompt, Docker Desktop, Python venv. GNU Make is i
 | W2 D6 | Retrieval router + retrieval eval, Checkpoint 2 | Done, 106 `week2` tests green, `week1` still 80 |
 | W3 D1 | Graph skeleton, Postgres checkpointer, run tracking | Done |
 | W3 D2 | Intake and planner (simple path) | Done, 21 `week3` tests green, `week1` and `week2` green |
+| W3 D3 | Retrieval wiring and SQL generator | Done
 
 ## Day 1: Scaffold
 
@@ -672,10 +673,19 @@ Exact metric retrieval went from 9/10 to 10/10, and tree definition recall@3 fro
 
 **Verified live:** `check_intake.py` scored 10/10. This is a small hand-written set, so it is a smoke check, not an accuracy measure.
 
-## What's next: Week 3, Day 3
+## Week 3, Day 3: Retrieval wiring and SQL generator (done)
 
-- SQL generator: prompt in `agents/prompts/`, using retrieved schema and metric definitions, returning `SQLCandidate` (`strong` tier).
-- Wire the `retrieve` node to `RetrievalRouter.retrieve()` and write its hits into `retrieved_context`. Inject it like the gateway client so tests stay offline.
-- Pass `plan.assumptions` to the generator, and `run_id` to every model call.
-- Replace the stub in `nodes/sql_generator.py`. The validator (Day 4), executor and self-correction (Day 5), and critic and synthesizer (Day 6) are still stubs.
-- Carried over: the `judge` primary is flaky on the free tier (revisit before Week 5), and the `rpm` values need tuning to real limits.
+- `retrieve` calls `RetrievalRouter` with route forced to `both` (SQL generation needs schema and pitfalls), context limit 10.
+- `sql_generator` uses the `strong` tier and returns `SQLCandidate`. Unusable model output fails the run; no SQL is invented.
+- `parse_json` uses `strict=False` so multi-line SQL parses.
+- Finding: the planner invented a "completed orders only" assumption for the repeat rate, and the SQL ran without error but answered a different question. Fixed in the planner and generator prompts. Keep this as a Week 5 eval case.
+
+## What's next: Week 3, Day 4 (SQL validator)
+
+- Parse the SQL with `sqlglot` and enforce `configs/guardrails/sql_policy.yaml`: single SELECT only, allowed tables, blocked columns (`customers.email`, `customers.phone`, including via `SELECT *`), mandatory LIMIT, no cross joins.
+- Add `EXPLAIN` cost estimation as `agent_ro`, and set `needs_approval` above `thresholds.approval_cost`.
+- Replace the stub in `nodes/sql_validator.py`, returning a `ValidationReport` with clear violation ids (e.g. `blocked_column:email`).
+- Test dangerous SQL directly against the validator, so blocking does not depend on the model refusing.
+- Still stubs: executor and self-correction (Day 5), critic and synthesizer (Day 6).
+- Note: until Day 5 feeds violations back to the generator, retries send the same prompt and will likely get the same cached SQL.
+- Carried over: the `judge` primary is flaky on the free tier (revisit before Week 5), and the `rpm` values need tuning.
