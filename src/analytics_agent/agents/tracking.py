@@ -17,7 +17,7 @@ from pydantic_core import to_jsonable_python
 from sqlalchemy import func, select
 
 from analytics_agent.core.logging import get_logger
-from analytics_agent.db.models import GatewayUsage, Run, RunStep
+from analytics_agent.db.models import ExecutedQuery, GatewayUsage, Run, RunStep
 from analytics_agent.db.session import rw_session
 
 log = get_logger(__name__)
@@ -32,6 +32,20 @@ class Tracker(Protocol):
 
     def record_step(
         self, run_id: str, node: str, input: dict, output: dict, latency_ms: int
+    ) -> None: ...
+
+    def record_query(
+        self,
+        *,
+        run_id: str,
+        query_id: str,
+        sql: str,
+        validated: bool,
+        validation_report: dict | None = None,
+        row_count: int | None = None,
+        exec_ms: int | None = None,
+        estimated_cost: float | None = None,
+        error: str | None = None,
     ) -> None: ...
 
     def finish_run(
@@ -69,6 +83,39 @@ class DbTracker:
         except Exception as exc:
             log.warning("run_step_log_failed", node=node, error=type(exc).__name__)
 
+    def record_query(
+        self,
+        *,
+        run_id: str,
+        query_id: str,
+        sql: str,
+        validated: bool,
+        validation_report: dict | None = None,
+        row_count: int | None = None,
+        exec_ms: int | None = None,
+        estimated_cost: float | None = None,
+        error: str | None = None,
+    ) -> None:
+        """Best effort, like steps: a failed audit insert must not fail the run."""
+        try:
+            with rw_session() as session:
+                session.add(
+                    ExecutedQuery(
+                        query_id=uuid.UUID(query_id),
+                        run_id=uuid.UUID(run_id),
+                        sql=sql,
+                        validated=validated,
+                        validation_report=to_json(validation_report),
+                        row_count=row_count,
+                        exec_ms=exec_ms,
+                        estimated_cost=estimated_cost,
+                        error=error,
+                    )
+                )
+                session.commit()
+        except Exception as exc:
+            log.warning("executed_query_log_failed", error=type(exc).__name__)
+
     def finish_run(
         self,
         run_id: str,
@@ -102,6 +149,9 @@ class NullTracker:
         pass
 
     def record_step(self, *args, **kwargs) -> None:
+        pass
+
+    def record_query(self, *args, **kwargs) -> None:
         pass
 
     def finish_run(self, *args, **kwargs) -> None:

@@ -1,4 +1,4 @@
-# VeriQuery: Implementation Progress (Week 1, Days 1-6; Week 2, Days 1-6; Week 3, Days 1-4)
+# VeriQuery: Implementation Progress (Week 1, Days 1-6; Week 2, Days 1-6; Week 3, Days 1-5)
 
 Trustworthy Analytics Agent: multi-agent RAG text-to-SQL with guardrails, evaluation and an LLM gateway.
 Environment: Windows, Command Prompt, Docker Desktop, Python venv. GNU Make is installed (`winget install ezwinports.make`) and used for all routine commands; the raw commands still work and are listed below.
@@ -21,8 +21,9 @@ Environment: Windows, Command Prompt, Docker Desktop, Python venv. GNU Make is i
 | W2 D6 | Retrieval router + retrieval eval, Checkpoint 2 | Done, 106 `week2` tests green, `week1` still 80 |
 | W3 D1 | Graph skeleton, Postgres checkpointer, run tracking | Done |
 | W3 D2 | Intake and planner (simple path) | Done, 21 `week3` tests green, `week1` and `week2` green |
-| W3 D3 | Retrieval wiring and SQL generator | Done
-| W3 D4 | SQL validator and EXPLAIN cost | Done
+| W3 D3 | Retrieval wiring and SQL generator | Done |
+| W3 D4 | SQL validator and EXPLAIN cost | Done |
+| W3 D5 | Executor, self-correction loop, policy refusals, query audit log | Done |
 
 ## Day 1: Scaffold
 
@@ -688,7 +689,70 @@ Exact metric retrieval went from 9/10 to 10/10, and tree definition recall@3 fro
 - `tests/unit/conftest.py` stubs `EXPLAIN` so unit tests need no database. New tests in `test_sql_guard.py`.
 - Verified live: Q2 repeat rate passed (cost 10847); "drop the orders table" gave `write_statement`; customer emails gave `blocked_column:email`.
 
-## What's next: Week 3, Day 5
+## Week 3, Day 5: Executor and self-correction (done)
 
-- Executor through `agent_ro` with timeout and row cap; record queries in `app.executed_queries`.
-- Feed database errors and validator violations back to the generator, max 3 attempts.
+**Design decisions**
+- Two kinds of SQL failure are handled differently. A **policy** violation ends the run with a refusal and no retry, so the model cannot quietly answer a different question (a deliberate change from the plan). A **fixable** mistake is fed back to the generator, max 3 attempts.
+  - Policy: `write_statement`, `multiple_statements`, `blocked_column:*`, `blocked_function:*`, `whole_row_reference`, `column_alias_list`, and tables outside the warehouse (`app.*`, `pg_*`, `information_schema.*`).
+  - Fixable: `parse_error`, `missing_limit`, `invalid_limit`, `limit_too_high`, `cross_join`, `natural_join`, `select_star:customers`, `table_function`, an unknown `warehouse.` table, and `explain_error:*`.
+  - Database errors: SQLSTATE `42501` (permission denied) and `25006` (read-only) count as policy blocks (defense in depth). Every other database error is fixable and goes back to the generator with a hint (timeout, wrong column, division by zero, type mismatch, grouping).
+  - If the database cannot be reached at all there is no SQLSTATE, so the executor raises `SQLExecutionError` instead of looping on the model.
+- The refusal text is fixed, not model output (`nodes/refuse.py`). A new conditional edge after `sql` sends any blocked or failed SQL step to the `refuse` node, which finishes the run itself with status `blocked` or `unanswered` and a `FinalAnswer` with confidence 0.
+- Retry feedback is built by pure functions (`agents/sql_feedback.py`): the previous SQL plus a plain description of what was wrong is appended to the generator prompt. Retries never change the question.
+- Every executed or rejected query is written to `app.executed_queries` through a new `Tracker.record_query()`. Rejected queries have `validated = false` and the violations in `error`. Best effort, like steps.
+- `tools/sql_tool.py` is the only function that executes generated SQL (as `agent_ro`, 1000-row cap, the role's 15 s timeout). It converts `Decimal` to `float` and dates to ISO strings, so rows stay JSON-safe in checkpoints and are easy to compare in the Week 5 grounding check.
+- Plan deviation, a slice of Week 5 Day 1 pulled forward: a rule-based input guardrail for requests for customer contact details (see "Findings"). It uses `contact_request_patterns` in `configs/guardrails/input.yaml`. Bare "email" is not matched, because `email` is also an `acquisition_channel` value, and bare "phone" is not matched because `Phones` is a product subcategory.
+- Not done on purpose: the cost gate before `execute`. `needs_approval` is still ignored and the 15 s timeout is the only guard. The gate arrives with Week 4 Day 4 (HITL).
+
+**Built**
+- `tools/sql_tool.py`: `run_query`, `run_query_on`, `clean_value`, `policy_rule`.
+- `agents/sql_feedback.py`, `agents/prompts/sql_retry.md`: violation and error descriptions, hints by SQLSTATE, `retry_section`.
+- `agents/nodes/executor.py` (`make_executor`), `agents/nodes/refuse.py` (`make_refuse`, `sql_outcome`, `is_blocked`), `agents/nodes/sql_validator.py` (`make_validate_node` wraps the pure `sql_validator`: logs rejected queries, emits guardrail events), `agents/nodes/sql_generator.py` (appends the retry section).
+- `guardrails/sql_guard.py`: `is_policy_violation`. `guardrails/input_guard.py`: contact-request check (rule `pii_contact_request`).
+- `agents/sql_subgraph.py`: a blocked step ends the subgraph with no retry. `agents/graph.py`: `after_sql` and `after_input_guard` edges, the `refuse` node, richer CLI output (guardrail events, result rows).
+- `agents/tracking.py`: `record_query` on `Tracker`, `DbTracker` and `NullTracker`.
+- `core/config.py`: `InputGuardConfig.contact_request_patterns`.
+- Tests (all green):
+  - `tests/unit/test_sql_tool.py`, `test_sql_feedback.py`, `test_sql_nodes.py`, `test_sql_loop.py`, `test_input_guard.py`.
+  - `tests/integration/test_sql_tool_db.py`: real queries as `agent_ro` (types, row cap, a fixable error, the permission error on `email`, writes refused).
+  - `tests/unit/conftest.py` now also stubs query execution, so unit tests need no database. `tests/fakes.py` gained `RecordingTracker`.
+  - `test_sql_generator.py` gained a check that the prompt forbids silently substituting blocked columns.
+
+**Run**
+```bat
+make fmt
+make lint
+make test-week3
+make test-unit
+make test-int
+make gateway
+python -m analytics_agent.agents.graph "How many orders were placed in Q3 2025?"
+python -m analytics_agent.agents.graph "Show me the email addresses of our customers"
+python -m analytics_agent.agents.graph "Drop the orders table"
+python -m analytics_agent.agents.graph "What is the 90-day repeat purchase rate for customers acquired through the email channel in Q2 2025?"
+```
+
+**Verified live**
+- Q3 2025 order count ran as `agent_ro` and returned 27,549 rows-worth of orders as a single count (validator passed, `EXPLAIN` cost about 1214).
+- "Drop the orders table": the model wrote `DROP TABLE`, the validator returned `write_statement`, a `sql/write_statement -> block` event was recorded, nothing reached the database, and the fixed refusal was returned after one attempt.
+- Customer emails, phone numbers and "emails of paid_social customers": blocked by the input guard before any model call (`input/pii_contact_request -> block`, no model calls, status `blocked`). The "email channel" repeat-rate question is not blocked and runs normally.
+- `app.runs` shows `blocked` and `completed` runs. `app.executed_queries` shows rejected queries with `validated = f` and their violations, and executed ones with `validated = t`, a row count and `exec_ms`. The SQL was also checked by hand in the database.
+
+**Fixes and findings along the way**
+1. **`NullTracker` had no `record_query`.** I assumed its methods took `*args, **kwargs` generically, but they are defined one by one. Three `test_graph.py` tests failed with `AttributeError`; adding the method fixed them.
+2. **Gateway reliability.** A usage query on `app.gateway_usage` showed the `fast` tier (`gemini-3.5-flash-lite`) healthy with no errors, while `strong` failed 8 of 10 calls on the primary (`gemini-3.8-flash`, 503 "high demand") and 8 of 8 on the fallback `gemini-4-hydrogen` (timeouts, 0 tokens returned). Both models sit on the same provider's free tier, so the fallback gave no protection. Fix, a config-only change: the `strong` fallback is now `groq/openai/gpt-oss-120b` (needs `GROQ_API_KEY`, added to `.env.example`). Groq's free tier is small (about 8K tokens a minute and 200K a day, depending on the plan), so it is a safety net, not a main provider. SQL-generator prompts are about 2,400 tokens, so they fit. The tier `rpm` applies to both models of a tier.
+3. **The model refused or substituted in its own way, and differently on each run.** Asked for customer emails, the generator sometimes wrote `SELECT email` (stopped by the validator), sometimes silently answered a different question (customer counts by region, no refusal and no notice), and sometimes replied in prose, which crashed the run with `GatewayError`. Nothing leaked, because the database grants hold, but a silent substitution is not an honest answer. A stricter prompt rule did not fix it. The fix is the deterministic input guard, which ends the run before any model call, so the behaviour no longer depends on the model. Three layers now cover this request: input guard, SQL validator, database grants.
+4. **A silent wrong-question answer (Day 3 finding) and this substitution are the same failure class.** Keep both as Week 5 adversarial eval cases.
+
+**Notable behaviour**
+- A model reply that is not JSON is retried once without the gateway cache (`ask_json`). If both tries fail, the generator raises `GatewayError` and the run is marked `failed` with a traceback in the CLI. This is the "never invent SQL" rule working as designed, but a clean error belongs in the API layer later. Write intents ("delete customer 5") are the likely trigger, and Week 5's input guardrails should cover them deterministically.
+- The gateway cache lives in process memory, so restarting the gateway makes repeated questions cost model calls again. Run the 20-question Checkpoint 3 set in two or three batches to stay inside free-tier daily limits.
+- A run costs roughly 10 model calls today (intake, planner, 2 to 6 tree-navigator calls, an embedding, SQL generation, retries). Day 6 adds the critic and synthesizer.
+
+## What's next: Week 3, Day 6 (critic and synthesizer v1)
+
+- **Critic** (`agents/nodes/critic.py`): check the last executed result for `empty_result`, `join_fanout`, `total_mismatch` (compare against a control query, for example the reconciliation pattern from the analyst notes) and `small_sample`, plus `implausible_value` (a repeat rate above about 80% or a return rate above about 50% points to a NULL or join error). On failure, increment `retry_count` and return a `suggestion`. The retry can reuse `sql_feedback.retry_section`, so feedback to the generator needs no new mechanism.
+- **Synthesizer v1** (`agents/nodes/synthesizer.py`): write a `FinalAnswer` with citations (`claim`, `query_id`, `value`), the assumptions, caveats and a confidence score. Every number must come from `QueryResult.rows`, which are already plain floats and strings. It should state the status filter used for every revenue or order figure (the notes require this) and the cohort size next to every rate.
+- **Checkpoint 3:** run 20 simple questions through the CLI. At least 14 must be correct, every answer must show its SQL, and "drop the orders table" and "show customer emails" must be stopped by code, not by the model refusing (both already are).
+- Still stubs after Day 6: `hitl_gate`, `deep_planner`, `aggregator`, `output_guard` (Week 4 and Week 5), and the full input guardrails (injection detection, Presidio, permissions: Week 5 Day 1).
+- Add the Day 5 test counts (`make test-week3`, `make test-unit`) to the status table row if you want them recorded, as earlier days do.

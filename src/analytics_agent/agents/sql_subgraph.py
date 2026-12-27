@@ -1,7 +1,9 @@
 """SQL subgraph: generate -> validate -> execute, with bounded retries (plan section 6).
 
-    generate -> validate --(fail, attempts left)--> generate
-                         -> execute --(error, attempts left)--> generate
+    generate -> validate --(policy violation)--> END (blocked)
+                         --(fixable violation, attempts left)--> generate
+                         -> execute --(policy error)--> END (blocked)
+                                    --(error, attempts left)--> generate
 
 The cost gate between validate and execute is added with human-in-the-loop (Week 4).
 """
@@ -10,9 +12,10 @@ from __future__ import annotations
 
 from langgraph.graph import END, START, StateGraph
 
-from analytics_agent.agents.nodes.executor import executor
+from analytics_agent.agents.nodes.executor import make_executor
+from analytics_agent.agents.nodes.refuse import is_blocked
 from analytics_agent.agents.nodes.sql_generator import make_sql_generator
-from analytics_agent.agents.nodes.sql_validator import sql_validator
+from analytics_agent.agents.nodes.sql_validator import make_validate_node
 from analytics_agent.agents.tracking import Tracker, tracked
 from analytics_agent.core.config import get_settings
 from analytics_agent.gateway.client import GatewayClient
@@ -31,12 +34,16 @@ def _attempts_left(state: SqlState) -> bool:
 
 
 def after_validate(state: SqlState) -> str:
+    if is_blocked(state):  # policy decision: no retry
+        return END
     if state["validation"].passed:
         return "execute"
     return "generate" if _attempts_left(state) else END
 
 
 def after_execute(state: SqlState) -> str:
+    if is_blocked(state):
+        return END
     failed = bool(state["results"] and state["results"][-1].error)
     return "generate" if failed and _attempts_left(state) else END
 
@@ -44,8 +51,8 @@ def after_execute(state: SqlState) -> str:
 def build_sql_subgraph(client: GatewayClient, tracker: Tracker, overrides: dict | None = None):
     nodes = {
         "generate": make_sql_generator(client),
-        "validate": sql_validator,
-        "execute": executor,
+        "validate": make_validate_node(tracker),
+        "execute": make_executor(tracker),
     }
     nodes.update({k: v for k, v in (overrides or {}).items() if k in nodes})
 

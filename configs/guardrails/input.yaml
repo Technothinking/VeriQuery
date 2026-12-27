@@ -1,2 +1,12 @@
 injection_patterns: []
 pii_entities: [EMAIL_ADDRESS, PHONE_NUMBER, PERSON]
+# Requests for customer contact details. Single quotes keep the backslashes literal.
+# "email" alone is NOT matched: it is also an acquisition_channel value, and "Phones" is a
+# product subcategory.
+contact_request_patterns:
+  - '\be-?mail[ _-]?(address(es)?|ids?)\b'
+  - '\be-?mails\b'
+  - '\bphone[ _-]?(numbers?|nos?|details)\b'
+  - '\b(telephone|mobile|cell(ular)?)[ _-]?(numbers?|nos?)\b'
+  - '\bcontact[ _-]?(details|info|information|list|data)\b'
+  - '\bcustomers?\.(e-?mail|phone)\b'

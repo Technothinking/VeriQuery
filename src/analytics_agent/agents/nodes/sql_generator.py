@@ -1,4 +1,8 @@
-"""SQL generator node, `strong` tier (Week 3, Day 3). Error feedback arrives on Day 5."""
+"""SQL generator node, `strong` tier (Week 3, Days 3 and 5).
+
+On a retry inside one SQL pass, the previous SQL and what was wrong with it are appended to
+the prompt (agents/sql_feedback.py).
+"""
 
 from __future__ import annotations
 
@@ -7,6 +11,7 @@ from collections.abc import Callable
 from pydantic import BaseModel, Field
 
 from analytics_agent.agents.llm import ask_json, load_prompt
+from analytics_agent.agents.sql_feedback import retry_section
 from analytics_agent.core.errors import GatewayError
 from analytics_agent.gateway.client import GatewayClient
 from analytics_agent.schemas.sql import SQLCandidate
@@ -24,11 +29,13 @@ def build_user_prompt(state: dict) -> str:
     context = "\n\n".join(
         f"### {h['path']}\n{h['content']}" for h in state.get("retrieved_context", [])
     )
-    return (
+    prompt = (
         f"Question: {state['clean_question']}\n\n"
         f"Assumptions:\n{assumptions or '(none)'}\n\n"
         f"Retrieved context:\n{context or '(nothing retrieved)'}"
     )
+    retry = retry_section(state)
+    return f"{prompt}\n\n{retry}" if retry else prompt
 
 
 def make_sql_generator(client: GatewayClient) -> Callable[[dict], dict]:

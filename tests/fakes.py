@@ -3,6 +3,8 @@
 import json
 from types import SimpleNamespace
 
+from analytics_agent.agents.tracking import NullTracker
+
 CLEAR = json.dumps({"intent": "data", "ambiguous": False, "clarifying_question": None})
 SIMPLE = json.dumps({"question_type": "simple", "assumptions": []})
 SQL = json.dumps(
@@ -39,3 +41,19 @@ class FakeRetriever:
     def retrieve(self, question, run_id=None, route=None):
         self.calls.append({"question": question, "run_id": run_id, "route": route})
         return SimpleNamespace(to_context=lambda: [HIT])
+
+
+class RecordingTracker(NullTracker):
+    """Remembers step names, logged queries and the final run status."""
+
+    def __init__(self):
+        self.steps, self.queries, self.finished = [], [], []
+
+    def record_step(self, run_id, node, input, output, latency_ms):
+        self.steps.append(node)
+
+    def record_query(self, **kwargs):
+        self.queries.append(kwargs)
+
+    def finish_run(self, run_id, status, final_answer=None, confidence=None):
+        self.finished.append(status)

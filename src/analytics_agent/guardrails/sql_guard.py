@@ -152,3 +152,30 @@ def check_sql(sql: str, policy: SqlPolicy) -> list[str]:
                 violations.append("limit_too_high")
 
     return list(dict.fromkeys(violations))  # dedupe, keep order
+
+
+# ---------------------------------------------------------------- policy vs fixable
+POLICY_VIOLATIONS = {
+    "write_statement",
+    "multiple_statements",
+    "whole_row_reference",
+    "column_alias_list",
+}
+POLICY_PREFIXES = ("blocked_column:", "blocked_function:")
+
+
+def is_policy_violation(violation: str) -> bool:
+    """True if the rule is a policy decision: the run ends and the model is not asked to retry.
+
+    Everything else (syntax, LIMIT, cross join, SELECT * on customers, an unknown warehouse
+    table, EXPLAIN errors) is a fixable mistake that is fed back to the generator.
+    """
+    if violation in POLICY_VIOLATIONS or violation.startswith(POLICY_PREFIXES):
+        return True
+    if violation.startswith("table_not_allowed:"):
+        name = violation.split(":", 1)[1]
+        schema, _, table = name.rpartition(".")
+        if schema:  # app.runs, pg_catalog.x, information_schema.x: out of scope
+            return schema != SCHEMA
+        return table.startswith("pg_")  # pg_user. A bare unknown name is just a typo.
+    return False

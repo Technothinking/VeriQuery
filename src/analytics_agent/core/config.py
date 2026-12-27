@@ -136,6 +136,7 @@ class SqlPolicy(BaseModel):
 class InputGuardConfig(BaseModel):
     injection_patterns: list[str] = Field(default_factory=list)
     pii_entities: list[str] = Field(default_factory=list)
+    contact_request_patterns: list[str] = Field(default_factory=list)
 
 
 class OutputGuardConfig(BaseModel):

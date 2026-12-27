@@ -1,5 +1,6 @@
 import pytest
 
+from analytics_agent.agents.llm import load_prompt
 from analytics_agent.agents.nodes.retrieve import make_retrieve
 from analytics_agent.agents.nodes.sql_generator import make_sql_generator
 from analytics_agent.core.errors import GatewayError
@@ -41,3 +42,8 @@ def test_multiline_sql_is_parsed_and_semicolon_removed():
 def test_unusable_reply_fails_instead_of_inventing_sql():
     with pytest.raises(GatewayError):
         make_sql_generator(FakeGateway(sql="no json"))(STATE)
+
+
+def test_prompt_forbids_silently_substituting_blocked_columns():
+    text = load_prompt("sql_generator")
+    assert "customers.email" in text and "Never" in text and "substitute" in text

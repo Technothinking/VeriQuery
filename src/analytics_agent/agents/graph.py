@@ -1,5 +1,5 @@
-"""Top-level LangGraph workflow (plan section 6). Intake and planner call the gateway; the
-remaining nodes are stubs until their day.
+"""Top-level LangGraph workflow (plan section 6). Intake, planner, retrieval, SQL generation,
+validation and execution are real; the remaining nodes are stubs until their day.
 
 Run (database and gateway must be up):
     python -m analytics_agent.agents.graph "How many orders were placed in Q3 2025?"
@@ -17,6 +17,7 @@ from analytics_agent.agents.nodes.critic import critic
 from analytics_agent.agents.nodes.hitl_gate import hitl_gate
 from analytics_agent.agents.nodes.intake import make_intake
 from analytics_agent.agents.nodes.persist import make_persist
+from analytics_agent.agents.nodes.refuse import is_blocked, make_refuse, sql_outcome
 from analytics_agent.agents.nodes.retrieve import LazyRetriever, make_retrieve
 from analytics_agent.agents.nodes.router import make_router
 from analytics_agent.agents.nodes.synthesizer import synthesizer
@@ -60,9 +61,19 @@ def after_intake(state: AgentState) -> str:
     return END if state["needs_clarification"] else "retrieve"
 
 
+def after_input_guard(state: AgentState) -> str:
+    """A blocked request ends with a refusal before any model is called."""
+    return "refuse" if is_blocked(state) else "intake"
+
+
 def route_by_type(state: AgentState) -> str:
     plan = state["plan"]
     return "deep_planner" if plan and plan.question_type == "why" else "sql"
+
+
+def after_sql(state: AgentState) -> str:
+    """A blocked or failed SQL step ends the run with a refusal instead of an answer."""
+    return "critic_check" if sql_outcome(state) == "ok" else "refuse"
 
 
 def after_critic(state: AgentState) -> str:
@@ -100,6 +111,7 @@ def build_graph(
         "deep_planner": deep_planner,
         "aggregator": aggregator,
         "critic_check": critic,
+        "refuse": make_refuse(tracker),
         "hitl_gate": hitl_gate,
         "synthesizer": synthesizer,
         "output_guard": output_guard,
@@ -113,14 +125,15 @@ def build_graph(
     graph.add_node("sql", make_sql_node(client, tracker, overrides))  # its inner steps are tracked
 
     graph.add_edge(START, "input_guard")
-    graph.add_edge("input_guard", "intake")
+    graph.add_conditional_edges("input_guard", after_input_guard, ["intake", "refuse"])
     graph.add_conditional_edges("intake", after_intake, ["retrieve", END])
     graph.add_edge("retrieve", "router")
     graph.add_conditional_edges("router", route_by_type, ["sql", "deep_planner"])
     graph.add_edge("deep_planner", "aggregator")
     graph.add_edge("aggregator", "critic_check")
-    graph.add_edge("sql", "critic_check")
+    graph.add_conditional_edges("sql", after_sql, ["critic_check", "refuse"])
     graph.add_conditional_edges("critic_check", after_critic, ["sql", "hitl_gate"])
+    graph.add_edge("refuse", END)  # the refuse node finishes the run itself
     graph.add_edge("hitl_gate", "synthesizer")
     graph.add_edge("synthesizer", "output_guard")
     graph.add_edge("output_guard", "persist")
@@ -178,19 +191,30 @@ def main() -> None:
     print(f"\nrun_id: {state['run_id']}")
     if state["needs_clarification"]:
         print(f"clarify: {state['clarifying_question']}")
-    else:
-        print(f"type: {state['plan'].question_type}")
-        for assumption in state["plan"].assumptions:
+        return
+    plan = state["plan"]
+    if plan is not None:  # None when the input guardrail stopped the run
+        print(f"type: {plan.question_type}")
+        for assumption in plan.assumptions:
             print(f"assumption: {assumption}")
-        for candidate in state["sql_candidates"]:
-            print(f"sql (attempt {candidate.attempt}):\n{candidate.sql}")
-        report = state["validation"]
-        if report:
-            print(
-                f"validation: passed={report.passed} cost={report.estimated_cost} "
-                f"needs_approval={report.needs_approval} violations={report.violations}"
-            )
-        print(f"answer: {state['final_answer'].summary}")
+    for candidate in state["sql_candidates"]:
+        print(f"sql (attempt {candidate.attempt}):\n{candidate.sql}")
+    report = state["validation"]
+    if report:
+        print(
+            f"validation: passed={report.passed} cost={report.estimated_cost} "
+            f"needs_approval={report.needs_approval} violations={report.violations}"
+        )
+    for event in state["guardrail_events"]:
+        print(f"guardrail: {event.stage}/{event.rule} -> {event.action}")
+    for result in state["results"]:
+        if result.error:
+            print(f"result: ERROR {result.error}")
+            continue
+        print(f"result: {result.row_count} rows in {result.exec_ms} ms, columns={result.columns}")
+        for row in result.rows[:5]:
+            print(f"  {row}")
+    print(f"answer: {state['final_answer'].summary}")
 
 
 if __name__ == "__main__":
