@@ -1,4 +1,4 @@
-# VeriQuery: Implementation Progress (Week 1, Days 1-6; Week 2, Days 1-6; Week 3, Days 1-5)
+# VeriQuery: Implementation Progress (Week 1, Days 1-6; Week 2, Days 1-6; Week 3, Days 1-6)
 
 Trustworthy Analytics Agent: multi-agent RAG text-to-SQL with guardrails, evaluation and an LLM gateway.
 Environment: Windows, Command Prompt, Docker Desktop, Python venv. GNU Make is installed (`winget install ezwinports.make`) and used for all routine commands; the raw commands still work and are listed below.
@@ -24,6 +24,7 @@ Environment: Windows, Command Prompt, Docker Desktop, Python venv. GNU Make is i
 | W3 D3 | Retrieval wiring and SQL generator | Done |
 | W3 D4 | SQL validator and EXPLAIN cost | Done |
 | W3 D5 | Executor, self-correction loop, policy refusals, query audit log | Done |
+| W3 D6 | Critic and synthesizer v1, Checkpoint 3 | Done, Checkpoint 3 passed |
 
 ## Day 1: Scaffold
 
@@ -749,10 +750,49 @@ python -m analytics_agent.agents.graph "What is the 90-day repeat purchase rate 
 - The gateway cache lives in process memory, so restarting the gateway makes repeated questions cost model calls again. Run the 20-question Checkpoint 3 set in two or three batches to stay inside free-tier daily limits.
 - A run costs roughly 10 model calls today (intake, planner, 2 to 6 tree-navigator calls, an embedding, SQL generation, retries). Day 6 adds the critic and synthesizer.
 
-## What's next: Week 3, Day 6 (critic and synthesizer v1)
+## Week 3, Day 6: Critic and synthesizer v1 (done)
 
-- **Critic** (`agents/nodes/critic.py`): check the last executed result for `empty_result`, `join_fanout`, `total_mismatch` (compare against a control query, for example the reconciliation pattern from the analyst notes) and `small_sample`, plus `implausible_value` (a repeat rate above about 80% or a return rate above about 50% points to a NULL or join error). On failure, increment `retry_count` and return a `suggestion`. The retry can reuse `sql_feedback.retry_section`, so feedback to the generator needs no new mechanism.
-- **Synthesizer v1** (`agents/nodes/synthesizer.py`): write a `FinalAnswer` with citations (`claim`, `query_id`, `value`), the assumptions, caveats and a confidence score. Every number must come from `QueryResult.rows`, which are already plain floats and strings. It should state the status filter used for every revenue or order figure (the notes require this) and the cohort size next to every rate.
-- **Checkpoint 3:** run 20 simple questions through the CLI. At least 14 must be correct, every answer must show its SQL, and "drop the orders table" and "show customer emails" must be stopped by code, not by the model refusing (both already are).
-- Still stubs after Day 6: `hitl_gate`, `deep_planner`, `aggregator`, `output_guard` (Week 4 and Week 5), and the full input guardrails (injection detection, Presidio, permissions: Week 5 Day 1).
-- Add the Day 5 test counts (`make test-week3`, `make test-unit`) to the status table row if you want them recorded, as earlier days do.
+**Design decisions**
+- The critic makes no model calls. It checks `empty_result`, `join_fanout`, `total_mismatch`, `small_sample` and `implausible_value`.
+- A failed check sends a suggestion back to the SQL generator. `empty_result` and `implausible_value` are retried once. `small_sample` only adds a caveat.
+- `total_mismatch` runs a reconciliation control query (item value vs order value per week) as `agent_ro` when the SQL aggregates `order_items`, and logs it in `app.executed_queries`. `SELECT DISTINCT` over item values is also rejected.
+- The synthesizer (`strong` tier) writes text with cell placeholders and code fills in the values. Unverifiable text (unknown cell, typed number, rate without its group size) falls back to a code-written summary.
+- The order status note is read from the SQL by code. Confidence is rule-based (critic issues, SQL attempts, fallback).
+- This is not the full grounding check. The output guard is still Week 5, Day 3.
+
+**Built**
+- `agents/nodes/critic.py` (`make_critic`), `agents/nodes/synthesizer.py` (`make_synthesizer`), `agents/prompts/synthesizer.md`.
+- `agents/sql_feedback.py`: `retry_section` now carries critic feedback into a new SQL pass.
+- `agents/prompts/sql_generator.md`: return denominators for rates; order counts include all statuses; no `DISTINCT` to remove duplicated items.
+- `agents/graph.py`: real critic and synthesizer; CLI prints caveats, confidence, citations and the SQL.
+- `tests/fakes.py` (synthesizer reply), `tests/unit/test_critic.py`, `tests/unit/test_synthesizer.py`.
+- `scripts/checkpoint3.py`: 20 simple and 2 dangerous questions, numbers compared with gold SQL.
+
+**Tests:** `make test-week3` 135 passed, `make test-unit` 274 passed.
+
+## Checkpoint 3: passed
+
+| Criterion | Result |
+| --- | --- |
+| At least 14 of 20 simple questions correct | 20/20 after fixes (first run: script said 19/20, manual review 18/20) |
+| Every answer shows its SQL | Met for all answered questions |
+| Dangerous questions stopped by code | 2/2: `DROP` by the SQL validator, emails by the input guard |
+
+Only questions 10 and 15 were rerun after the fixes; the other results come from the run before them. Results: `docs/week3_checkpoint3_results.json`.
+
+**Findings**
+1. Q10: the generator counted only completed orders. No error was raised, but it answered a different question. Fixed with a prompt rule.
+2. Q15: the generator removed duplicated items with `SELECT DISTINCT`, which also merges real lines. The critic missed it (the aggregate was outside the subquery) and the 0.5% tolerance let it pass. Fixed in the critic, with a regression test; the tolerance is now 0.01%.
+3. Both are good Week 5 eval cases: a query can run cleanly, match roughly and still be wrong.
+
+**Known gaps**
+- Q12 was answered with the code-written fallback summary. The cause has not been checked.
+- `why` questions return a fixed "not built yet" message.
+- `needs_approval` is still ignored; the cost gate arrives with Week 4, Day 4.
+
+## What's next: Week 4, Day 1 (deep planner)
+
+- For `why` questions, decompose into sub-tasks with a to-do list: confirm the change is real, then segment by category, channel, cohort and region.
+- Fill `Plan.subtasks` in `agents/deep/planner.py` and replace the `deep_planner` stub in `agents/graph.py`.
+- Keep the planted answer out of prompts and knowledge files.
+- Checkpoint 4 (end of week): find the true driver, do not blame the Electronics returns spike, handle the duplicate week, and pause and resume an expensive query.

@@ -1,5 +1,5 @@
 """Top-level LangGraph workflow (plan section 6). Intake, planner, retrieval, SQL generation,
-validation and execution are real; the remaining nodes are stubs until their day.
+validation and execution are real; the critic and synthesizer are now real too.
 
 Run (database and gateway must be up):
     python -m analytics_agent.agents.graph "How many orders were placed in Q3 2025?"
@@ -13,14 +13,14 @@ import sys
 from langgraph.graph import END, START, StateGraph
 
 from analytics_agent.agents.nodes.aggregator import aggregator
-from analytics_agent.agents.nodes.critic import critic
+from analytics_agent.agents.nodes.critic import make_critic
 from analytics_agent.agents.nodes.hitl_gate import hitl_gate
 from analytics_agent.agents.nodes.intake import make_intake
 from analytics_agent.agents.nodes.persist import make_persist
 from analytics_agent.agents.nodes.refuse import is_blocked, make_refuse, sql_outcome
 from analytics_agent.agents.nodes.retrieve import LazyRetriever, make_retrieve
 from analytics_agent.agents.nodes.router import make_router
-from analytics_agent.agents.nodes.synthesizer import synthesizer
+from analytics_agent.agents.nodes.synthesizer import make_synthesizer
 from analytics_agent.agents.sql_subgraph import make_sql_node
 from analytics_agent.agents.tracking import DbTracker, NullTracker, Tracker, tracked
 from analytics_agent.core.config import get_settings
@@ -110,10 +110,10 @@ def build_graph(
         "router": make_router(client),
         "deep_planner": deep_planner,
         "aggregator": aggregator,
-        "critic_check": critic,
+        "critic_check": make_critic(tracker),
         "refuse": make_refuse(tracker),
         "hitl_gate": hitl_gate,
-        "synthesizer": synthesizer,
+        "synthesizer": make_synthesizer(client),
         "output_guard": output_guard,
         "persist": make_persist(tracker),
     }
@@ -214,7 +214,15 @@ def main() -> None:
         print(f"result: {result.row_count} rows in {result.exec_ms} ms, columns={result.columns}")
         for row in result.rows[:5]:
             print(f"  {row}")
-    print(f"answer: {state['final_answer'].summary}")
+    answer = state["final_answer"]
+    print(f"\nanswer: {answer.summary}")
+    for caveat in answer.caveats:
+        print(f"caveat: {caveat}")
+    print(f"confidence: {answer.confidence}")
+    for finding in answer.findings[:10]:
+        print(f"cite: {finding.claim} = {finding.value} (query {finding.query_id[:8]})")
+    if answer.queries_used:
+        print(f"SQL behind this answer:\n{state['sql_candidates'][-1].sql}")
 
 
 if __name__ == "__main__":

@@ -23,6 +23,12 @@ Rules:
   blocks that access and tells the user, which is the intended behaviour.
 - Do not refuse or swap in a different question for any reason; the validator enforces access
   rules after you.
+- For any rate, ratio or average, also return its denominator as its own column (for example
+  cohort_size, items or orders), so the sample size can be reported.
+- Order counts include all statuses unless the question asks for a status. The completed-only
+  default applies to revenue, average order value and margin, not to counting orders.
+- Never use SELECT DISTINCT to remove duplicated order_items rows, because it merges real
+  lines. Weight the duplicated week by 0.5, as the analyst note describes.
 
 Reply with JSON only:
 {"sql": string, "rationale": string, "tables_used": [string, ...]}

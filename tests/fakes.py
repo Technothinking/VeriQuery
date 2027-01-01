@@ -14,14 +14,20 @@ SQL = json.dumps(
         "tables_used": ["orders"],
     }
 )
+SUMMARY = json.dumps({"summary": "The result is [c1]."})
 HIT = {"source": "tree", "path": "data_dictionary/orders/orders", "content": "Table: orders"}
 
 
 class FakeGateway:
     """Answers by `caller`. A list is consumed one reply per call; an exception is raised."""
 
-    def __init__(self, intake=CLEAR, planner=SIMPLE, sql=SQL):
-        self.replies = {"intake": intake, "planner": planner, "sql_generator": sql}
+    def __init__(self, intake=CLEAR, planner=SIMPLE, sql=SQL, synthesizer=SUMMARY):
+        self.replies = {
+            "intake": intake,
+            "planner": planner,
+            "sql_generator": sql,
+            "synthesizer": synthesizer,
+        }
         self.calls = []
 
     def chat(self, messages, **kwargs):

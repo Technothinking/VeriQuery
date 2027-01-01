@@ -77,24 +77,37 @@ def describe_error(error: str) -> str:
     return f"{text}\n{hint}" if hint else text
 
 
-def retry_section(state: dict) -> str:
-    """Text appended to the generator prompt when this is a retry inside one SQL pass."""
-    attempt = state.get("sql_attempt", 0)
-    candidates = state.get("sql_candidates") or []
-    if attempt < 1 or not candidates:
-        return ""
+def _execution_problem(state: dict) -> str:
+    """The validator or database problem of the previous attempt, or ''."""
     report = state.get("validation")
     if report is not None and not report.passed:
         lines = [f"- {describe_violation(v)}" for v in report.violations]
-        problem = "\n".join(lines) or "- The validator rejected the query."
-    else:
-        results = state.get("results") or []
-        if not results or not results[-1].error:
-            return ""
-        problem = describe_error(results[-1].error)
+        return "\n".join(lines) or "- The validator rejected the query."
+    results = state.get("results") or []
+    if not results or not results[-1].error:
+        return ""
+    return describe_error(results[-1].error)
+
+
+def retry_section(state: dict) -> str:
+    """Text appended to the generator prompt on a validator, database or critic retry."""
+    candidates = state.get("sql_candidates") or []
+    if not candidates:
+        return ""
+    attempt = state.get("sql_attempt", 0)
+    problems = []
+    verdict = state.get("critic")
+    if verdict is not None and not verdict.ok:
+        problems.append(f"A sanity check on the result failed: {verdict.suggestion}")
+    if attempt >= 1:
+        problem = _execution_problem(state)
+        if problem:
+            problems.append(problem)
+    if not problems:
+        return ""
     return (
         load_prompt("sql_retry")
-        .replace("{n}", str(attempt))
+        .replace("{n}", str(attempt or len(candidates)))
         .replace("{sql}", candidates[-1].sql)
-        .replace("{problem}", problem)
+        .replace("{problem}", "\n".join(problems))
     )
